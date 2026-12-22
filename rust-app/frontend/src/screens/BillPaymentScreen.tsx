@@ -29,31 +29,34 @@ export function BillPaymentScreen() {
 
     const padded = padAcctId(acctIdInput.trim());
 
-    if (loadedAcctId !== padded || !confirm.trim()) {
+    if (loadedAcctId !== padded) {
       setBusy(true);
       setErrMsg('');
       setIsSuccess(false);
+      setConfirm('');
       try {
         const res = await api.getBillPayment(padded);
         setLoadedAcctId(padded);
         setCurrBal(formatMoneyDisplay(res.currBal));
         if (Number(res.currBal) <= 0) {
           setErrMsg('You have nothing to pay...');
-        } else if (confirm.trim()) {
-          // Confirm was already entered alongside a new account ID; proceed below.
         } else {
           setErrMsg('Confirm to make a bill payment...');
-          return;
         }
       } catch (err) {
         setLoadedAcctId(null);
         setCurrBal('');
         setErrMsg(err instanceof ApiError ? err.message : 'Unable to lookup Account...');
-        return;
       } finally {
         setBusy(false);
       }
-      if (!confirm.trim()) return;
+      return;
+    }
+
+    if (!confirm.trim()) {
+      setIsSuccess(false);
+      setErrMsg(Number(currBal) <= 0 ? 'You have nothing to pay...' : 'Confirm to make a bill payment...');
+      return;
     }
 
     const vConf = validateBillPaymentConfirm(confirm);
@@ -73,6 +76,7 @@ export function BillPaymentScreen() {
       setIsSuccess(true);
       setErrMsg(res.message);
     } catch (err) {
+      setConfirm('');
       setIsSuccess(false);
       setErrMsg(err instanceof ApiError ? err.message : 'Unable to Update Account...');
     } finally {
