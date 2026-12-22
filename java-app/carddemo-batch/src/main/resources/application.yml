@@ -1,0 +1,36 @@
+server:
+  port: ${SERVER_PORT:8081}
+
+spring:
+  application:
+    name: carddemo-batch
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/carddemo}
+      auto-index-creation: true
+  datasource:
+    url: jdbc:h2:mem:carddemo_batch;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  batch:
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: always
+
+carddemo:
+  batch:
+    chunk-size: 25
+    schedule:
+      # Cron expressions; "-" disables scheduling by default
+      posttran: ${BATCH_SCHEDULE_POSTTRAN:-}
+      intcalc: ${BATCH_SCHEDULE_INTCALC:-}
+      tranrept: ${BATCH_SCHEDULE_TRANREPT:-}
+      creastmt: ${BATCH_SCHEDULE_CREASTMT:-}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
