@@ -1,6 +1,6 @@
 package com.carddemo.api.security;
 
-import com.carddemo.domain.model.User;
+import com.carddemo.domain.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -19,9 +19,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final UserRepository users;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(JwtService jwtService, UserRepository users) {
         this.jwtService = jwtService;
+        this.users = users;
     }
 
     @Override
@@ -29,11 +31,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String header = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (header != null && header.startsWith("Bearer ")) {
-            jwtService.parse(header.substring(7)).ifPresent(claims -> {
-                String userType = claims.get("userType", String.class);
-                String role = User.TYPE_ADMIN.equals(userType) ? "ROLE_ADMIN" : "ROLE_USER";
+            jwtService.parse(header.substring(7))
+                    .flatMap(claims -> users.findById(claims.getSubject()))
+                    .ifPresent(user -> {
+                String role = user.isAdmin() ? "ROLE_ADMIN" : "ROLE_USER";
                 var auth = new UsernamePasswordAuthenticationToken(
-                        claims.getSubject(), null, List.of(new SimpleGrantedAuthority(role)));
+                        user.getUserId(), null, List.of(new SimpleGrantedAuthority(role)));
                 SecurityContextHolder.getContext().setAuthentication(auth);
             });
         }
