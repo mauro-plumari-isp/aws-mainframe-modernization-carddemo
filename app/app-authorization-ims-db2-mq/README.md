@@ -78,7 +78,7 @@ The authorization extension implements the following business processes:
 - View account and authorization summaries
 - Examine detailed authorization information
 - Navigate through multiple authorizations
-- Mark suspicious transactions as fraudulent
+- Mark suspicious transactions as fraudulent (admin users only, PF5 on the detail screen; change logged with user ID)
 - Store fraud cases in DB2 for analytics
 
 ### 3. Batch Processing

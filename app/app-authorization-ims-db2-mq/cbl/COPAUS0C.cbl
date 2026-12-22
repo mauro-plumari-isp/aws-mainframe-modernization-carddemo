@@ -33,6 +33,7 @@
          05 WS-PGM-AUTH-SMRY           PIC X(08) VALUE 'COPAUS0C'.              
          05 WS-PGM-AUTH-DTL            PIC X(08) VALUE 'COPAUS1C'.              
          05 WS-PGM-MENU                PIC X(08) VALUE 'COMEN01C'.              
+         05 WS-PGM-ADMIN-MENU          PIC X(08) VALUE 'COADM01C'.
          05 WS-CICS-TRANID             PIC X(04) VALUE 'CPVS'.                  
          05 WS-MESSAGE                 PIC X(80) VALUE SPACES.                  
          05 WS-ACCTFILENAME            PIC X(8)  VALUE 'ACCTDAT '.              
@@ -233,7 +234,11 @@
 
                        PERFORM SEND-PAULST-SCREEN
                      WHEN DFHPF3
-                       MOVE WS-PGM-MENU        TO CDEMO-TO-PROGRAM
+                       IF CDEMO-USRTYP-ADMIN
+                          MOVE WS-PGM-ADMIN-MENU  TO CDEMO-TO-PROGRAM
+                       ELSE
+                          MOVE WS-PGM-MENU        TO CDEMO-TO-PROGRAM
+                       END-IF
                        PERFORM RETURN-TO-PREV-SCREEN
                        PERFORM SEND-PAULST-SCREEN
                      WHEN DFHPF7
