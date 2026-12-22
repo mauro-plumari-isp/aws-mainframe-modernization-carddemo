@@ -11,6 +11,8 @@ x-rust: &rust
     MONGODB_DB: carddemo
     RUST_LOG: ${RUST_LOG:-info}
     JWT_SECRET: ${JWT_SECRET:-}
+    # CBEXPORT outputPath / CBIMPORT inputPath are resolved inside this directory.
+    CARDDEMO_BATCH_DIR: /batch-files
 
 services:
   mongo:
@@ -55,6 +57,7 @@ services:
   batch-worker:
     <<: *rust
     command: ["carddemo-batch", "worker"]
+    volumes: [batch-files:/batch-files]
     depends_on:
       seed: { condition: service_completed_successfully }
 
@@ -69,3 +72,4 @@ services:
 
 volumes:
   mongo-data:
+  batch-files:
