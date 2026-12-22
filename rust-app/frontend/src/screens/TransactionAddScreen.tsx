@@ -80,21 +80,28 @@ export function TransactionAddScreen() {
 
   const handleCopyLast = async () => {
     if (lastSubmitted) {
-      setForm({ ...lastSubmitted });
+      setForm((prev) => ({
+        ...lastSubmitted,
+        acctId: prev.acctId,
+        cardNum: prev.cardNum,
+        confirm: '',
+      }));
       setErrMsg('');
       return;
     }
     setBusy(true);
     try {
-      const res = await api.listTransactions({ page: 1 });
-      const last = res.items[res.items.length - 1];
+      const firstPage = await api.listTransactions({ page: 1 });
+      const lastPageNum = Math.max(1, Math.ceil(firstPage.total / Math.max(1, firstPage.pageSize)));
+      const pageData = lastPageNum > 1 ? await api.listTransactions({ page: lastPageNum }) : firstPage;
+      const last = pageData.items[pageData.items.length - 1];
       if (!last) {
         setErrMsg('Transaction ID NOT found...');
         return;
       }
-      setForm({
-        acctId: '',
-        cardNum: last.cardNum,
+      setForm((prev) => ({
+        acctId: prev.acctId,
+        cardNum: prev.cardNum,
         typeCd: last.typeCd,
         catCd: String(last.catCd).padStart(4, '0'),
         source: last.source,
@@ -107,7 +114,7 @@ export function TransactionAddScreen() {
         merchantCity: last.merchantCity,
         merchantZip: last.merchantZip,
         confirm: '',
-      });
+      }));
       setErrMsg('');
     } catch (err) {
       setErrMsg(err instanceof ApiError ? err.message : 'Unable to lookup Transaction...');
