@@ -1,8 +1,7 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { api, getStoredToken, setStoredToken } from '../api/client';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { SESSION_REVOKED_EVENT, USER_KEY, api, getStoredToken, setStoredToken } from '../api/client';
 import { SignonResponse, UserType } from '../types/api';
 
-const USER_KEY = 'carddemo_user';
 
 export interface SessionUser {
   userId: string;
@@ -33,6 +32,12 @@ function readStoredUser(): SessionUser | null {
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<SessionUser | null>(() => readStoredUser());
+
+  useEffect(() => {
+    const onRevoked = () => setUser(null);
+    window.addEventListener(SESSION_REVOKED_EVENT, onRevoked);
+    return () => window.removeEventListener(SESSION_REVOKED_EVENT, onRevoked);
+  }, []);
 
   const signIn = useCallback(async (userId: string, password: string) => {
     const resp = await api.signon({

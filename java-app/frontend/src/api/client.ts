@@ -31,6 +31,9 @@ import {
 import { mockRequest } from './mockApi';
 
 const TOKEN_KEY = 'carddemo_jwt';
+export const USER_KEY = 'carddemo_user';
+export const SIGNON_MESSAGE_KEY = 'carddemo_signon_message';
+export const SESSION_REVOKED_EVENT = 'carddemo:session-revoked';
 
 export function isMockMode(): boolean {
   const flag = import.meta.env.VITE_MOCK;
@@ -91,6 +94,12 @@ async function request<T>(
   if (!res.ok) {
     const errPayload = (parsed ?? {}) as Partial<ApiErrorPayload>;
     const msg = errPayload.message || `Request failed with status ${res.status}`;
+    if (auth && getStoredToken() && (res.status === 401 || res.status === 403)) {
+      setStoredToken(null);
+      sessionStorage.removeItem(USER_KEY);
+      sessionStorage.setItem(SIGNON_MESSAGE_KEY, msg);
+      window.dispatchEvent(new Event(SESSION_REVOKED_EVENT));
+    }
     throw new ApiClientError(res.status, msg, errPayload.field ?? null);
   }
 

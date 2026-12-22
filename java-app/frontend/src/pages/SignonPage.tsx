@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { SIGNON_MESSAGE_KEY } from '../api/client';
 import { useNavigate } from 'react-router-dom';
 import { BmsScreen } from '../components/BmsScreen';
 import { useAuth } from '../context/AuthContext';
@@ -18,7 +19,8 @@ const ASCII_BANNER = `+========================================+
 export const SignonPage: React.FC = () => {
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => sessionStorage.getItem(SIGNON_MESSAGE_KEY));
+  useEffect(() => sessionStorage.removeItem(SIGNON_MESSAGE_KEY), []);
   const [errorField, setErrorField] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);

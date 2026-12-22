@@ -37,7 +37,7 @@ const validAccountForm: AccountFormValues = {
   addrLine3: 'Altenwerthshire',
   addrStateCd: 'NC',
   addrCountryCd: 'USA',
-  addrZip: '12546',
+  addrZip: '27514',
   phoneNum1: '(908)119-8310',
   phoneNum2: '(373)693-8684',
   ssn: '020973888',
@@ -105,6 +105,7 @@ describe('COACTUPC account update validation', () => {
   it('rejects invalid status, state, zip, phone, SSN, and FICO', () => {
     expect(validateAccountUpdate({ ...validAccountForm, activeStatus: 'X' }).field).toBe('activeStatus');
     expect(validateAccountUpdate({ ...validAccountForm, addrStateCd: 'ZZ' }).field).toBe('addrStateCd');
+    expect(validateAccountUpdate({ ...validAccountForm, addrStateCd: 'NC', addrZip: '10001' }).message).toBe('Invalid zip code for state');
     expect(validateAccountUpdate({ ...validAccountForm, addrZip: '1234' }).field).toBe('addrZip');
     expect(validateAccountUpdate({ ...validAccountForm, phoneNum1: '908-119-8310' }).field).toBe('phoneNum1');
     expect(validateAccountUpdate({ ...validAccountForm, ssn: '666123456' }).field).toBe('ssn');
