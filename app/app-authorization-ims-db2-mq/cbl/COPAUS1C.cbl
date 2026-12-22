@@ -228,6 +228,17 @@
            .
 
        MARK-AUTH-FRAUD.
+           IF CDEMO-USRTYP-ADMIN AND
+              CDEMO-USER-ID NOT = SPACES AND LOW-VALUES
+              PERFORM UPDATE-AUTH-FRAUD
+           ELSE
+              PERFORM PROCESS-ENTER-KEY
+              MOVE 'Not authorized to mark/remove fraud...'
+                                         TO WS-MESSAGE
+           END-IF
+           .
+
+       UPDATE-AUTH-FRAUD.
            MOVE CDEMO-ACCT-ID            TO WS-ACCT-ID
            MOVE CDEMO-CPVD-PAU-SELECTED  TO WS-AUTH-KEY
 
@@ -521,6 +532,10 @@
 
            MOVE WS-FRAUD-AUTH-RECORD           TO PENDING-AUTH-DETAILS
            DISPLAY 'RPT DT: ' PA-FRAUD-RPT-DATE
+           DISPLAY 'FRAUD FLAG ' PA-AUTH-FRAUD
+                   ' BY USER: '  CDEMO-USER-ID
+                   ' ACCT: '     CDEMO-ACCT-ID
+                   ' AUTH: '     WS-AUTH-KEY
 
            EXEC DLI REPL USING PCB(PAUT-PCB-NUM)
                 SEGMENT (PAUTDTL1)
