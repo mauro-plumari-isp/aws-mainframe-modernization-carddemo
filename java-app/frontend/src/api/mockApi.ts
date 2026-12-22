@@ -677,18 +677,35 @@ export async function mockRequest<T>(
     const req = body as ReportRequest;
     const now = new Date();
     const executionId = `exec-tranrept-${Date.now()}`;
-    const startDate = req.startDate ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-    const endDate = req.endDate ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-28`;
-    const total = mockTransactions.reduce((acc, t) => acc + t.amount, 0);
+    const year = now.getFullYear();
+    const month = now.getMonth() + 1;
+    const lastDayOfMonth = new Date(year, month, 0).getDate();
+    const defaultStart =
+      req.reportType === 'YEARLY'
+        ? `${year}-01-01`
+        : `${year}-${String(month).padStart(2, '0')}-01`;
+    const defaultEnd =
+      req.reportType === 'YEARLY'
+        ? `${year}-12-31`
+        : `${year}-${String(month).padStart(2, '0')}-${String(lastDayOfMonth).padStart(2, '0')}`;
+    const startDate = req.startDate?.trim() || defaultStart;
+    const endDate = req.endDate?.trim() || defaultEnd;
+    const matching = mockTransactions.filter((t) => {
+      const d = t.origTs.slice(0, 10);
+      return d >= startDate && d <= endDate;
+    });
+    const total = matching.reduce((acc, t) => acc + t.amount, 0);
     const reportText = [
       `DALYREPT                     TRANSACTION DETAIL REPORT (${req.reportType})`,
       `DATE RANGE: ${startDate} TO ${endDate}`,
       '--------------------------------------------------------------------------------',
-      ...mockTransactions.slice(0, 8).map(
-        (t) => `${t.tranId}  ${t.cardNum}  ${t.typeCd}  ${t.catCd}  ${t.amount.toFixed(2).padStart(12)}`,
-      ),
+      ...(matching.length > 0
+        ? matching.map(
+            (t) => `${t.tranId}  ${t.cardNum}  ${t.typeCd}  ${t.catCd}  ${t.amount.toFixed(2).padStart(12)}`,
+          )
+        : ['(NO TRANSACTIONS IN SELECTED DATE RANGE)']),
       '--------------------------------------------------------------------------------',
-      `TOTAL TRANSACTIONS: ${mockTransactions.length}   NET AMOUNT: ${total.toFixed(2)}`,
+      `TOTAL TRANSACTIONS: ${matching.length}   NET AMOUNT: ${total.toFixed(2)}`,
     ].join('\n');
     const exec: JobExecution = {
       executionId,
@@ -702,7 +719,7 @@ export async function mockRequest<T>(
         {
           stepName: 'generateReport',
           status: 'COMPLETED',
-          readCount: mockTransactions.length,
+          readCount: matching.length,
           writeCount: 1,
           skipCount: 0,
           filterCount: 0,
