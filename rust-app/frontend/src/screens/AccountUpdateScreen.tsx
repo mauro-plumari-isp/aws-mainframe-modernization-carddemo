@@ -268,7 +268,11 @@ export function AccountUpdateScreen() {
   };
 
   const handleSave = async () => {
-    if (!origAccount || !origCustomer || !loadedAcctId) return;
+    const padded = acctIdInput.trim() ? padAcctId(acctIdInput.trim()) : '';
+    if (!origAccount || !origCustomer || !loadedAcctId || padded !== loadedAcctId) {
+      setErrMsg('Press ENTER to fetch the entered Account ID before saving.');
+      return;
+    }
     const vErr = validateAccountUpdateForm(form);
     if (vErr) {
       setErrMsg(vErr.error);

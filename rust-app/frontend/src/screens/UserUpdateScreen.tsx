@@ -53,7 +53,17 @@ export function UserUpdateScreen() {
   }, [searchParams, fetchUser]);
 
   const handleSave = async (exitAfter = false) => {
-    const uid = origUser?.userId ?? usrIdIn.trim().toUpperCase();
+    const entered = usrIdIn.trim().toUpperCase();
+    if (!origUser || entered !== origUser.userId) {
+      if (exitAfter) {
+        navigate('/admin');
+        return;
+      }
+      setIsSuccess(false);
+      setErrMsg('Press ENTER to fetch the entered User ID before saving...');
+      return;
+    }
+    const uid = origUser.userId;
     const vErr = validateUserUpdate(uid, firstName, lastName, userType);
     if (vErr) {
       setIsSuccess(false);

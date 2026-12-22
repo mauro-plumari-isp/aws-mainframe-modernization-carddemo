@@ -44,11 +44,17 @@ export function UserDeleteScreen() {
   }, [searchParams, fetchUser]);
 
   const handleDelete = async () => {
-    const uid = user?.userId ?? usrIdIn.trim().toUpperCase();
-    if (!uid) {
+    const entered = usrIdIn.trim().toUpperCase();
+    if (!entered) {
       setErrMsg('User ID can NOT be empty...');
       return;
     }
+    if (!user || entered !== user.userId) {
+      setIsSuccess(false);
+      setErrMsg('Press ENTER to fetch the entered User ID before deleting...');
+      return;
+    }
+    const uid = user.userId;
     setBusy(true);
     setErrMsg('');
     setIsSuccess(false);

@@ -92,7 +92,14 @@ export function CardUpdateScreen() {
   };
 
   const handleSave = async () => {
-    if (!origCard) return;
+    if (
+      !origCard ||
+      cardNum.trim() !== origCard.cardNum ||
+      (acctId.trim() && padAcctId(acctId.trim()) !== padAcctId(origCard.acctId))
+    ) {
+      setErrMsg('Press ENTER to fetch the entered Card before saving.');
+      return;
+    }
     const vErr = validateCardUpdate(embossedName, activeStatus, expMon, expYear);
     if (vErr) {
       setErrMsg(vErr.error);
