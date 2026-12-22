@@ -75,7 +75,11 @@ export function CardUpdateScreen() {
   }, [searchParams, fetchCard]);
 
   const handleProcess = async () => {
-    if (!origCard || cardNum.trim() !== origCard.cardNum) {
+    if (
+      !origCard ||
+      cardNum.trim() !== origCard.cardNum ||
+      (acctId.trim() !== '' && padAcctId(acctId.trim()) !== padAcctId(origCard.acctId))
+    ) {
       await fetchCard(acctId, cardNum);
       return;
     }
