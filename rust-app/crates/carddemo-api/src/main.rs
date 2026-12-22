@@ -17,8 +17,14 @@ async fn main() -> anyhow::Result<()> {
         .and_then(|s| s.parse().ok())
         .unwrap_or(8080);
 
-    let jwt_secret =
-        std::env::var("JWT_SECRET").unwrap_or_else(|_| "change-me-carddemo-dev-secret".to_string());
+    // Without JWT_SECRET, sign with a random per-process key (tokens end at restart).
+    let jwt_secret = match std::env::var("JWT_SECRET") {
+        Ok(s) if !s.is_empty() => s,
+        _ => {
+            tracing::warn!("JWT_SECRET not set, using a random signing key");
+            format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple())
+        }
+    };
 
     let db = Db::from_env().await?;
     db.ensure_indexes().await?;

@@ -10,7 +10,7 @@ x-rust: &rust
     MONGODB_URI: mongodb://mongo:27017
     MONGODB_DB: carddemo
     RUST_LOG: ${RUST_LOG:-info}
-    JWT_SECRET: ${JWT_SECRET:-change-me-carddemo-dev-secret}
+    JWT_SECRET: ${JWT_SECRET:-}
 
 services:
   mongo:
