@@ -265,13 +265,22 @@ export class MockApiServer {
     return { account: { ...account }, customer: { ...customer }, cards: cards.map((c) => ({ ...c })) };
   }
 
-  async updateAccount(acctIdRaw: string, account: Account, customer: Customer): Promise<AccountUpdateResponse> {
+  async updateAccount(
+    acctIdRaw: string,
+    account: Account,
+    customer: Customer,
+    originalAccount: Account,
+    originalCustomer: Customer,
+  ): Promise<AccountUpdateResponse> {
     const id = Number(acctIdRaw);
     const aIdx = this.accounts.findIndex((a) => a.acctId === id);
     if (aIdx < 0) throw new ApiError(404, 'Did not find this account in account master file', 'ACCTSID');
     const cIdx = this.customers.findIndex((c) => c.custId === customer.custId);
     const prevA = this.accounts[aIdx];
     const prevC = cIdx >= 0 ? this.customers[cIdx] : customer;
+    if (JSON.stringify(prevA) !== JSON.stringify(originalAccount) || JSON.stringify(prevC) !== JSON.stringify(originalCustomer)) {
+      throw new ApiError(409, 'Record changed by some one else. Please review');
+    }
     if (JSON.stringify(prevA) === JSON.stringify(account) && JSON.stringify(prevC) === JSON.stringify(customer)) {
       throw new ApiError(400, 'No change detected with respect to values fetched.');
     }
@@ -302,6 +311,9 @@ export class MockApiServer {
   async updateCard(cardNum: string, body: CardUpdateRequest): Promise<CardUpdateResponse> {
     const idx = this.cards.findIndex((c) => c.cardNum === cardNum);
     if (idx < 0) throw new ApiError(404, 'Did not find cards for this search condition', 'CARDSID');
+    if (JSON.stringify(this.cards[idx]) !== JSON.stringify(body.originalCard)) {
+      throw new ApiError(409, 'Record changed by some one else. Please review');
+    }
     if (!/^[A-Za-z ]+$/.test(body.embossedName.trim())) {
       throw new ApiError(400, 'Card name can only contain alphabets and spaces', 'CRDNAME');
     }

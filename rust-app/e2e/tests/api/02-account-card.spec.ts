@@ -36,7 +36,7 @@ test.describe('COACTVWC / COACTUPC accounts', () => {
     const updated = { ...view.account, creditLimit: '12345.00' };
     let res = await request.put(`/api/accounts/${id}`, {
       headers: bearer(token),
-      data: { account: updated, customer: view.customer },
+      data: { account: updated, customer: view.customer, originalAccount: view.account, originalCustomer: view.customer },
     });
     expect(res.status(), await res.text()).toBe(200);
     expect((await res.json()).message).toBe('Changes committed to database');
@@ -45,7 +45,7 @@ test.describe('COACTVWC / COACTUPC accounts', () => {
 
     res = await request.put(`/api/accounts/${id}`, {
       headers: bearer(token),
-      data: { account: after.account, customer: after.customer },
+      data: { account: after.account, customer: after.customer, originalAccount: after.account, originalCustomer: after.customer },
     });
     expect(res.status()).toBe(400);
     expect((await res.json()).error).toBe('No change detected with respect to values fetched.');
@@ -55,10 +55,26 @@ test.describe('COACTVWC / COACTUPC accounts', () => {
       data: {
         account: { ...after.account, activeStatus: 'X' },
         customer: after.customer,
+        originalAccount: after.account,
+        originalCustomer: after.customer,
       },
     });
     expect(res.status()).toBe(400);
     expect((await res.json()).field).toBe('ACSTTUS');
+
+    // Snapshot read before the commit is stale: COACTUPC "record changed" check.
+    res = await request.put(`/api/accounts/${id}`, {
+      headers: bearer(token),
+      data: { account: { ...after.account, creditLimit: '12000.00' }, customer: after.customer, originalAccount: view.account, originalCustomer: view.customer },
+    });
+    expect(res.status()).toBe(409);
+    expect((await res.json()).error).toBe('Record changed by some one else. Please review');
+
+    res = await request.put(`/api/accounts/${id}`, {
+      headers: bearer(token),
+      data: { account: { ...after.account, creditLimit: '12000.00' }, customer: after.customer },
+    });
+    expect(res.status()).toBe(400);
   });
 });
 
@@ -80,7 +96,7 @@ test.describe('COCRDLIC / COCRDSLC / COCRDUPC cards', () => {
 
     const res = await request.put(`/api/cards/${card.cardNum}`, {
       headers: bearer(token),
-      data: { acctId: view.acctId, embossedName: 'ETOE TEST HOLDER', activeStatus: 'Y', expirationDate: '2030-12-31' },
+      data: { acctId: view.acctId, embossedName: 'ETOE TEST HOLDER', activeStatus: 'Y', expirationDate: '2030-12-31', originalCard: view },
     });
     expect(res.status(), await res.text()).toBe(200);
     const body = await res.json();
@@ -89,10 +105,16 @@ test.describe('COCRDLIC / COCRDSLC / COCRDUPC cards', () => {
 
     const bad = await request.put(`/api/cards/${card.cardNum}`, {
       headers: bearer(token),
-      data: { acctId: view.acctId, embossedName: 'BAD 123', activeStatus: 'Y', expirationDate: '2030-12-31' },
+      data: { acctId: view.acctId, embossedName: 'BAD 123', activeStatus: 'Y', expirationDate: '2030-12-31', originalCard: body.card },
     });
     expect(bad.status()).toBe(400);
     expect((await bad.json()).field).toBe('CRDNAME');
+
+    const stale = await request.put(`/api/cards/${card.cardNum}`, {
+      headers: bearer(token),
+      data: { acctId: view.acctId, embossedName: 'ETOE OTHER HOLDER', activeStatus: 'Y', expirationDate: '2030-12-31', originalCard: view },
+    });
+    expect(stale.status()).toBe(409);
 
     const missing = await request.get('/api/cards/9999999999999999', { headers: bearer(token) });
     expect(missing.status()).toBe(404);

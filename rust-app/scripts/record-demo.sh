@@ -37,7 +37,7 @@ echo "== 2. UI flow"
 { echo; echo '-- after POSTTRAN (CBTRN02C) + CREASTMT'; balances; } | tee -a "$LOGS/02-balances.log"
 
 echo "== 3. cargo test (unit + parity)"
-{ echo '$ cargo test --workspace'; MONGODB_URI=mongodb://localhost:27017 cargo test --workspace 2>&1 | grep -E 'Running|test result|^test ' ; } | tee "$LOGS/03-cargo-test.log"
+{ echo '$ cargo test --workspace'; MONGODB_URI="mongodb://localhost:27017/?directConnection=true" cargo test --workspace 2>&1 | grep -E 'Running|test result|^test ' ; } | tee "$LOGS/03-cargo-test.log"
 
 echo "== 4. E2E on a fresh stack"
 fresh_stack >/dev/null 2>&1

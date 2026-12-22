@@ -282,7 +282,7 @@ export function AccountUpdateScreen() {
     setErrMsg('');
     try {
       const { account, customer } = buildPayloads();
-      const res = await api.updateAccount(loadedAcctId, account, customer);
+      const res = await api.updateAccount(loadedAcctId, account, customer, origAccount, origCustomer);
       setOrigAccount(res.account);
       setOrigCustomer(res.customer);
       setForm(toFormState(res.account, res.customer));

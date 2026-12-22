@@ -108,12 +108,18 @@ export const api = {
       ? mockApi.getAccount(acctId)
       : request<AccountViewResponse>(`/api/accounts/${encodeURIComponent(acctId)}`),
 
-  updateAccount: (acctId: string, account: Account, customer: Customer): Promise<AccountUpdateResponse> =>
+  updateAccount: (
+    acctId: string,
+    account: Account,
+    customer: Customer,
+    originalAccount: Account,
+    originalCustomer: Customer,
+  ): Promise<AccountUpdateResponse> =>
     USE_MOCK
-      ? mockApi.updateAccount(acctId, account, customer)
+      ? mockApi.updateAccount(acctId, account, customer, originalAccount, originalCustomer)
       : request<AccountUpdateResponse>(`/api/accounts/${encodeURIComponent(acctId)}`, {
           method: 'PUT',
-          body: JSON.stringify({ account, customer }),
+          body: JSON.stringify({ account, customer, originalAccount, originalCustomer }),
         }),
 
   listCards: (params: { acctId?: string; cardNum?: string; page?: number }): Promise<PageOf<Card>> => {

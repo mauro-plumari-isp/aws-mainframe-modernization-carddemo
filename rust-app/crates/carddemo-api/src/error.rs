@@ -67,6 +67,10 @@ impl IntoResponse for ApiError {
 
 impl From<mongodb::error::Error> for ApiError {
     fn from(err: mongodb::error::Error) -> Self {
+        // Write conflicts inside a multi-document transaction (concurrent update).
+        if err.contains_label(mongodb::error::TRANSIENT_TRANSACTION_ERROR) {
+            return ApiError::conflict("Record changed by some one else. Please review", None);
+        }
         tracing::error!(error = %err, "MongoDB error");
         ApiError::internal(format!("Database error: {err}"))
     }
@@ -81,4 +85,14 @@ pub fn is_duplicate_key_error(err: &mongodb::error::Error) -> bool {
         ErrorKind::Command(ce) => ce.code == 11000,
         _ => false,
     }
+}
+
+/// Equality filter on every field of the record as originally read: an update
+/// using it matches nothing if the stored record changed since (COBOL
+/// `9600-WRITE-PROCESSING` compare-before-REWRITE).
+pub fn record_filter<T: serde::Serialize>(orig: &T) -> ApiResult<mongodb::bson::Document> {
+    mongodb::bson::to_raw_document_buf(orig)
+        .map_err(|e| ApiError::internal(e.to_string()))?
+        .to_document()
+        .map_err(|e| ApiError::internal(e.to_string()))
 }

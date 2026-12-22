@@ -9,7 +9,7 @@ use mongodb::bson::doc;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::auth::AuthUser;
-use crate::error::{ApiError, ApiResult};
+use crate::error::{record_filter, ApiError, ApiResult};
 use crate::pagination::{PageParams, PageResponse};
 use crate::AppState;
 
@@ -153,7 +153,7 @@ pub struct UpdateCardRequest {
     pub active_status: String,
     #[serde(default)]
     pub expiration_date: String,
-    /// Optional snapshot of the card as originally read for optimistic concurrency.
+    /// The card as originally read, required for optimistic concurrency.
     #[serde(default)]
     pub original_card: Option<Card>,
 }
@@ -201,13 +201,17 @@ pub async fn update_card(
         }
     }
 
-    if let Some(ref orig) = req.original_card {
-        if orig != &existing {
-            return Err(ApiError::conflict(
-                "Record changed by some one else. Please review",
-                None,
-            ));
-        }
+    let Some(orig) = req.original_card.as_ref() else {
+        return Err(ApiError::bad_request(
+            "originalCard (the record as read) is required",
+            None,
+        ));
+    };
+    if orig != &existing {
+        return Err(ApiError::conflict(
+            "Record changed by some one else. Please review",
+            None,
+        ));
     }
 
     // COCRDUPC 1230-EDIT-NAME
@@ -253,11 +257,17 @@ pub async fn update_card(
         ));
     }
 
-    state
+    let res = state
         .db
         .cards()
-        .replace_one(doc! { "cardNum": &card_num }, &updated)
+        .replace_one(record_filter(orig)?, &updated)
         .await?;
+    if res.matched_count == 0 {
+        return Err(ApiError::conflict(
+            "Record changed by some one else. Please review",
+            None,
+        ));
+    }
 
     Ok(Json(UpdateCardResponse {
         card: updated,

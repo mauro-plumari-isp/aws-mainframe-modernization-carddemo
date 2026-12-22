@@ -68,11 +68,14 @@ impl FromRequestParts<AppState> for AuthUser {
         )
         .map_err(|_| ApiError::unauthorized("Invalid or expired token", None))?;
 
+        if state
+            .db
+            .revoked_tokens()
+            .find_one(doc! { "jti": &data.claims.jti })
+            .await?
+            .is_some()
         {
-            let revoked = state.revoked_tokens.read().await;
-            if revoked.contains(&data.claims.jti) {
-                return Err(ApiError::unauthorized("Token has been revoked", None));
-            }
+            return Err(ApiError::unauthorized("Token has been revoked", None));
         }
 
         Ok(AuthUser(data.claims))
@@ -198,9 +201,22 @@ pub async fn signon(
 }
 
 /// `POST /api/auth/signoff` — revokes the caller's JWT server-side.
-pub async fn signoff(State(state): State<AppState>, AuthUser(claims): AuthUser) -> StatusCode {
-    state.revoked_tokens.write().await.insert(claims.jti);
-    StatusCode::NO_CONTENT
+/// Persisted in `revoked_tokens` until the token expires (TTL index), so it survives restarts.
+pub async fn signoff(
+    State(state): State<AppState>,
+    AuthUser(claims): AuthUser,
+) -> ApiResult<StatusCode> {
+    let expires_at = mongodb::bson::DateTime::from_millis(claims.exp as i64 * 1000);
+    state
+        .db
+        .revoked_tokens()
+        .update_one(
+            doc! { "jti": &claims.jti },
+            doc! { "$set": { "expiresAt": expires_at } },
+        )
+        .upsert(true)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// `GET /api/auth/me` — returns the authenticated user's profile.

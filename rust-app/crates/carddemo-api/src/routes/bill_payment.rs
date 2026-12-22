@@ -17,9 +17,10 @@ use mongodb::options::ReturnDocument;
 use serde::{Deserialize, Serialize};
 
 use crate::auth::AuthUser;
-use crate::error::{ApiError, ApiResult};
-use crate::routes::transactions::insert_next_transaction;
+use crate::error::{is_duplicate_key_error, ApiError, ApiResult};
 use crate::AppState;
+
+const MAX_TRAN_ID_RETRIES: usize = 10;
 
 fn parse_bill_acct_id(raw: &str) -> ApiResult<i64> {
     let s = raw.trim();
@@ -144,64 +145,81 @@ pub async fn pay_bill(
     let pay_amt = account.curr_bal;
     let new_bal = account.curr_bal - pay_amt;
 
-    // Step 1: Optimistically update account balance only if currBal hasn't changed concurrently.
-    let updated_account = state
-        .db
-        .accounts()
-        .find_one_and_update(
-            doc! {
-                "acctId": acct_id,
-                "currBal": account.curr_bal.to_bson(),
-            },
-            doc! {
-                "$set": { "currBal": new_bal.to_bson() }
-            },
-        )
-        .return_document(ReturnDocument::After)
-        .await?
-        .ok_or_else(|| {
-            ApiError::conflict("Record changed by some one else. Please review", None)
-        })?;
-
-    // Step 2: Insert the bill payment transaction (COBIL00C lines 218-233).
+    // Balance update and payment record commit together (CICS SYNCPOINT).
     let ts = tran_timestamp(now());
-    let mut tran = Transaction {
-        tran_id: String::new(),
-        type_cd: "02".to_string(),
-        cat_cd: 2,
-        source: "POS TERM".to_string(),
-        desc: "BILL PAYMENT - ONLINE".to_string(),
-        amt: pay_amt,
-        merchant_id: 999_999_999,
-        merchant_name: "BILL PAYMENT".to_string(),
-        merchant_city: "N/A".to_string(),
-        merchant_zip: "N/A".to_string(),
-        card_num: xref.card_num,
-        orig_ts: ts.clone(),
-        proc_ts: ts,
-    };
+    let mut attempt = 0;
+    let (inserted, updated_account) = loop {
+        attempt += 1;
+        let mut session = state.db.client.start_session().await?;
+        session.start_transaction().await?;
 
-    let inserted = match insert_next_transaction(&state.db, &mut tran).await {
-        Ok(t) => t,
-        Err(err) => {
-            // Compensation: restore the deducted balance.
-            if let Err(comp_err) = state
-                .db
-                .accounts()
-                .update_one(
-                    doc! { "acctId": acct_id },
-                    doc! { "$inc": { "currBal": pay_amt.to_bson() } },
-                )
-                .await
-            {
-                tracing::error!(
-                    acct_id,
-                    error = %comp_err,
-                    "Failed to compensate account balance after bill-payment transaction insert error"
-                );
+        // Pay only if the balance has not changed since it was read.
+        let Some(updated_account) = state
+            .db
+            .accounts()
+            .find_one_and_update(
+                doc! {
+                    "acctId": acct_id,
+                    "currBal": account.curr_bal.to_bson(),
+                },
+                doc! {
+                    "$set": { "currBal": new_bal.to_bson() }
+                },
+            )
+            .return_document(ReturnDocument::After)
+            .session(&mut session)
+            .await?
+        else {
+            session.abort_transaction().await?;
+            return Err(ApiError::conflict(
+                "Record changed by some one else. Please review",
+                None,
+            ));
+        };
+
+        // COBIL00C lines 212-233: next TRAN-ID after the highest one, then WRITE.
+        let last = state
+            .db
+            .transactions()
+            .find_one(doc! {})
+            .sort(doc! { "tranId": -1 })
+            .session(&mut session)
+            .await?;
+        let last_num: u64 = last.map_or(0, |t| t.tran_id.trim().parse().unwrap_or(0));
+        let tran = Transaction {
+            tran_id: format!("{:016}", last_num + 1),
+            type_cd: "02".to_string(),
+            cat_cd: 2,
+            source: "POS TERM".to_string(),
+            desc: "BILL PAYMENT - ONLINE".to_string(),
+            amt: pay_amt,
+            merchant_id: 999_999_999,
+            merchant_name: "BILL PAYMENT".to_string(),
+            merchant_city: "N/A".to_string(),
+            merchant_zip: "N/A".to_string(),
+            card_num: xref.card_num.clone(),
+            orig_ts: ts.clone(),
+            proc_ts: ts.clone(),
+        };
+        match state
+            .db
+            .transactions()
+            .insert_one(&tran)
+            .session(&mut session)
+            .await
+        {
+            Ok(_) => {}
+            Err(e) if is_duplicate_key_error(&e) && attempt < MAX_TRAN_ID_RETRIES => {
+                let _ = session.abort_transaction().await;
+                continue;
             }
-            return Err(err);
+            Err(e) => {
+                let _ = session.abort_transaction().await;
+                return Err(e.into());
+            }
         }
+        session.commit_transaction().await?;
+        break (tran, updated_account);
     };
 
     let message = format!(

@@ -127,6 +127,7 @@ export function CardUpdateScreen() {
         embossedName: embossedName.trim(),
         activeStatus: activeStatus.trim().toUpperCase(),
         expirationDate: nextExp,
+        originalCard: origCard,
       });
       populateFromCard(res.card);
       setInfoMsg(res.message);

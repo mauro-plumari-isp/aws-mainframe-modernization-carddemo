@@ -9,7 +9,7 @@ use mongodb::bson::doc;
 use serde::{Deserialize, Serialize};
 
 use crate::auth::AuthUser;
-use crate::error::{ApiError, ApiResult};
+use crate::error::{record_filter, ApiError, ApiResult};
 use crate::routes::lookups::{is_valid_area_code, is_valid_state_zip2, is_valid_us_state};
 use crate::AppState;
 
@@ -105,8 +105,8 @@ pub async fn get_account(
 pub struct UpdateAccountRequest {
     pub account: Account,
     pub customer: Customer,
-    /// Optional snapshot of the records originally read by the client for
-    /// optimistic concurrency detection (COACTUPC `9600-WRITE-PROCESSING`).
+    /// The records as originally read by the client, required for optimistic
+    /// concurrency detection (COACTUPC `9600-WRITE-PROCESSING`).
     #[serde(default)]
     pub original_account: Option<Account>,
     #[serde(default)]
@@ -166,22 +166,20 @@ pub async fn update_account(
             )
         })?;
 
-    // Optimistic concurrency check when the client includes the original snapshot.
-    if let Some(ref orig) = req.original_account {
-        if orig != &existing_account {
-            return Err(ApiError::conflict(
-                "Record changed by some one else. Please review",
-                None,
-            ));
-        }
-    }
-    if let Some(ref orig) = req.original_customer {
-        if orig != &existing_customer {
-            return Err(ApiError::conflict(
-                "Record changed by some one else. Please review",
-                None,
-            ));
-        }
+    // COACTUPC 9600-WRITE-PROCESSING: compare with the records as originally read.
+    let (Some(orig_account), Some(orig_customer)) =
+        (req.original_account.take(), req.original_customer.take())
+    else {
+        return Err(ApiError::bad_request(
+            "originalAccount and originalCustomer (the records as read) are required",
+            None,
+        ));
+    };
+    if orig_account != existing_account || orig_customer != existing_customer {
+        return Err(ApiError::conflict(
+            "Record changed by some one else. Please review",
+            None,
+        ));
     }
 
     if req.account.acct_id != acct_id {
@@ -224,16 +222,29 @@ pub async fn update_account(
     // COACTUPC 1200-EDIT-MAP-INPUTS validations.
     validate_account_and_customer(&req.account, &req.customer, &existing_customer)?;
 
-    state
+    // Both REWRITEs in one transaction (CICS SYNCPOINT), each only if unchanged since read.
+    let mut session = state.db.client.start_session().await?;
+    session.start_transaction().await?;
+    let acct_res = state
         .db
         .accounts()
-        .replace_one(doc! { "acctId": acct_id }, &req.account)
+        .replace_one(record_filter(&orig_account)?, &req.account)
+        .session(&mut session)
         .await?;
-    state
+    let cust_res = state
         .db
         .customers()
-        .replace_one(doc! { "custId": existing_customer.cust_id }, &req.customer)
+        .replace_one(record_filter(&orig_customer)?, &req.customer)
+        .session(&mut session)
         .await?;
+    if acct_res.matched_count == 0 || cust_res.matched_count == 0 {
+        session.abort_transaction().await?;
+        return Err(ApiError::conflict(
+            "Record changed by some one else. Please review",
+            None,
+        ));
+    }
+    session.commit_transaction().await?;
 
     Ok(Json(UpdateAccountResponse {
         account: req.account,

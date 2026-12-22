@@ -29,7 +29,8 @@ password `PASSWORD`. Le password sono salvate come hash Argon2. Le porte sono pu
 Sviluppo senza Docker per l'applicazione:
 
 ```bash
-docker run -d --name carddemo-mongo -p 127.0.0.1:27017:27017 public.ecr.aws/docker/library/mongo:7
+docker run -d --name carddemo-mongo -p 127.0.0.1:27017:27017 public.ecr.aws/docker/library/mongo:7 --replSet rs0
+docker exec carddemo-mongo mongosh --quiet --eval "rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'localhost:27017'}]})"
 cargo run -p carddemo-migrate -- --drop     # default: ../app/data/ASCII e ../app/jcl/DUSRSECJ.jcl
 JWT_SECRET=dev cargo run -p carddemo-api
 cargo run -p carddemo-batch -- worker       # oppure: cargo run -p carddemo-batch -- run POSTTRAN
@@ -42,7 +43,7 @@ ripete se è parziale; `--drop` cancella solo le collezioni che ricarica, dopo a
 
 | Livello | Comando |
 |---|---|
-| Unit, integrazione API su MongoDB, parità batch | `MONGODB_URI=mongodb://localhost:27017 cargo test --workspace` |
+| Unit, integrazione API su MongoDB, parità batch | `MONGODB_URI="mongodb://localhost:27017/?directConnection=true" cargo test --workspace` |
 | Frontend | `cd frontend && npm ci && npm run lint && npm test && npm run build` |
 | E2E (stack Compose + Playwright, API + UI) | `docker compose -f docker-compose.yml -f docker-compose.e2e.yml run --rm e2e` |
 

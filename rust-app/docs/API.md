@@ -43,7 +43,8 @@ Errors: empty id → 400 `"Please enter User ID ..."` field `USERID`; empty pass
 400 `"Please enter Password ..."` field `PASSWD`; unknown user → 401
 `"User not found. Try again ..."`; bad password → 401 `"Wrong Password. Try again ..."`.
 
-`POST /api/auth/signoff` → `204` (token is revoked server side).
+`POST /api/auth/signoff` → `204` (token `jti` stored in `revoked_tokens` until it expires, TTL index;
+survives API restarts).
 
 `GET /api/auth/me` → `200 { userId, userType, firstName, lastName }`
 
@@ -75,13 +76,15 @@ Account → customer resolution follows COACTVWC: CARDXREF AIX by acctId → cus
 Errors: non-numeric / zero id → 400 `"Account Filter must  be a non-zero 11 digit number"` field `ACCTSID`;
 not in xref → 404 `"Did not find this account in account card xref file"`.
 
-`PUT /api/accounts/{acctId}` body `{ "account": Account, "customer": Customer }` →
+`PUT /api/accounts/{acctId}` body
+`{ "account": Account, "customer": Customer, "originalAccount": Account, "originalCustomer": Customer }` →
 `200 { "account", "customer", "message": "Changes committed to database" }`.
 Validations replicate COACTUPC 1200-EDIT-MAP-INPUTS (status Y/N, dates valid, signed amounts,
 SSN parts, state/zip, phone `(999)999-9999`, FICO 300–850, names alphabetic, ...);
 first failing field → 400 with COACTUPC message and BMS field name. If the stored
 record changed since it was read, 409 `"Record changed by some one else. Please review"`
-(client sends back the full Account+Customer it read; server compares).
+(`originalAccount`/`originalCustomer` are the records as read and are required: missing → 400;
+both writes are conditional on them and run in one MongoDB transaction).
 No change → 400 `"No change detected with respect to values fetched."`.
 
 ## Cards (COCRDLIC / COCRDSLC / COCRDUPC)
@@ -92,7 +95,8 @@ COBOL messages).
 
 `GET /api/cards/{cardNum}` → `Card` (COCRDSLC; 404 `"Did not find cards for this search condition"`).
 
-`PUT /api/cards/{cardNum}` body `{ "acctId", "embossedName", "activeStatus", "expirationDate" }`
+`PUT /api/cards/{cardNum}` body `{ "acctId", "embossedName", "activeStatus", "expirationDate", "originalCard": Card }`
+(`originalCard` = the card as read, required; changed since → 409 `"Record changed by some one else. Please review"`)
 (COCRDUPC: name alphabetic + spaces, status Y/N, expiry month 1–12, year 1950–2099)
 → `200 { "card": Card, "message": "Changes committed to database" }`.
 
@@ -123,6 +127,8 @@ balance ≤ 0 → 400 `"You have nothing to pay..."`; otherwise writes a transac
 (type `02`, cat `2`, source `POS TERM`, desc `BILL PAYMENT - ONLINE`, amount = current balance,
 merchant 999999999 / `BILL PAYMENT` / `N/A` / `N/A`, card from CARDXREF) and sets
 `currBal = currBal - amount` → `200 { "transaction", "account", "message": "Payment successful.  Your Transaction ID is <id>." }`.
+Balance update and transaction write run in one MongoDB transaction (CICS SYNCPOINT), so MongoDB must
+run as a replica set; the balance is only updated if unchanged since read (otherwise 409).
 
 ## Users (COUSR00C–03C) — admin only
 

@@ -19,8 +19,30 @@ use rust_decimal::Decimal;
 use serde_json::{json, Value};
 use testcontainers::core::{ContainerPort, WaitFor};
 use testcontainers::runners::AsyncRunner;
-use testcontainers::GenericImage;
+use testcontainers::{GenericImage, ImageExt};
 use uuid::Uuid;
+
+/// Transactions need a replica set: initiate a single-node one and wait for primary.
+async fn init_replica_set(uri: &str) {
+    let client = mongodb::Client::with_uri_str(uri)
+        .await
+        .expect("mongo client");
+    let admin = client.database("admin");
+    let _ = admin
+        .run_command(mongodb::bson::doc! {
+            "replSetInitiate": { "_id": "rs0", "members": [{ "_id": 0, "host": "localhost:27017" }] }
+        })
+        .await;
+    for _ in 0..60 {
+        if let Ok(hello) = admin.run_command(mongodb::bson::doc! { "hello": 1 }).await {
+            if hello.get_bool("isWritablePrimary").unwrap_or(false) {
+                return;
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    }
+    panic!("replica set did not elect a primary");
+}
 
 struct TestHarness {
     base_url: String,
@@ -36,14 +58,17 @@ impl TestHarness {
         } else {
             let image = GenericImage::new("mirror.gcr.io/library/mongo", "7")
                 .with_exposed_port(ContainerPort::Tcp(27017))
-                .with_wait_for(WaitFor::message_on_stdout("Waiting for connections"));
+                .with_wait_for(WaitFor::message_on_stdout("Waiting for connections"))
+                .with_cmd(["--replSet", "rs0"]);
             let c = image
                 .start()
                 .await
                 .expect("failed to start mongo testcontainer");
             let host = c.get_host().await.expect("container host");
             let port = c.get_host_port_ipv4(27017).await.expect("container port");
-            (format!("mongodb://{host}:{port}"), Some(c))
+            let uri = format!("mongodb://{host}:{port}/?directConnection=true");
+            init_replica_set(&uri).await;
+            (uri, Some(c))
         };
 
         let db_name = format!("carddemo_api_test_{}", Uuid::new_v4().simple());
@@ -275,6 +300,7 @@ async fn full_api_integration_flow() {
         .unwrap();
     assert_eq!(acct_res.status(), StatusCode::OK);
     let mut acct_view: Value = acct_res.json().await.unwrap();
+    let acct_orig = acct_view.clone();
     assert_eq!(acct_view["account"]["acctId"], 10000000001_i64);
     assert_eq!(acct_view["customer"]["firstName"], "Alice");
 
@@ -286,6 +312,8 @@ async fn full_api_integration_flow() {
         .json(&json!({
             "account": acct_view["account"],
             "customer": acct_view["customer"],
+            "originalAccount": acct_orig["account"],
+            "originalCustomer": acct_orig["customer"],
         }))
         .send()
         .await
@@ -306,6 +334,8 @@ async fn full_api_integration_flow() {
         .json(&json!({
             "account": bad_acct,
             "customer": acct_view["customer"],
+            "originalAccount": acct_orig["account"],
+            "originalCustomer": acct_orig["customer"],
         }))
         .send()
         .await
@@ -322,6 +352,8 @@ async fn full_api_integration_flow() {
         .json(&json!({
             "account": acct_view["account"],
             "customer": acct_view["customer"],
+            "originalAccount": acct_orig["account"],
+            "originalCustomer": acct_orig["customer"],
         }))
         .send()
         .await
@@ -330,6 +362,35 @@ async fn full_api_integration_flow() {
     let upd_body: Value = upd_ok.json().await.unwrap();
     assert_eq!(status, StatusCode::OK, "account update failed: {upd_body}");
     assert_eq!(upd_body["account"]["creditLimit"], "7500.00");
+
+    // Stale snapshot -> 409, missing snapshot -> 400
+    acct_view["account"]["creditLimit"] = json!("7600.00");
+    let stale = h
+        .client
+        .put(format!("{}/api/accounts/{acct_id_str}", h.base_url))
+        .bearer_auth(&user_token)
+        .json(&json!({
+            "account": acct_view["account"],
+            "customer": acct_view["customer"],
+            "originalAccount": acct_orig["account"],
+            "originalCustomer": acct_orig["customer"],
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(stale.status(), StatusCode::CONFLICT);
+    let missing = h
+        .client
+        .put(format!("{}/api/accounts/{acct_id_str}", h.base_url))
+        .bearer_auth(&user_token)
+        .json(&json!({
+            "account": acct_view["account"],
+            "customer": acct_view["customer"],
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(missing.status(), StatusCode::BAD_REQUEST);
 
     // 5. Card list paging (7 per page -> 7 on page 1, 3 on page 2) + update
     let page1: Value = h
@@ -361,6 +422,16 @@ async fn full_api_integration_flow() {
     assert_eq!(page2["hasPrev"], true);
 
     let card_num = "4000200030000001";
+    let card_orig: Value = h
+        .client
+        .get(format!("{}/api/cards/{card_num}", h.base_url))
+        .bearer_auth(&user_token)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
     let bad_card = h
         .client
         .put(format!("{}/api/cards/{card_num}", h.base_url))
@@ -369,7 +440,8 @@ async fn full_api_integration_flow() {
             "acctId": 10000000001_i64,
             "embossedName": "BAD 123",
             "activeStatus": "Y",
-            "expirationDate": "2030-12-31"
+            "expirationDate": "2030-12-31",
+            "originalCard": card_orig
         }))
         .send()
         .await
@@ -385,7 +457,8 @@ async fn full_api_integration_flow() {
             "acctId": 10000000001_i64,
             "embossedName": "ALICE M SMITH",
             "activeStatus": "Y",
-            "expirationDate": "2030-12-31"
+            "expirationDate": "2030-12-31",
+            "originalCard": card_orig
         }))
         .send()
         .await
@@ -395,6 +468,21 @@ async fn full_api_integration_flow() {
         good_card.json::<Value>().await.unwrap()["card"]["embossedName"],
         "ALICE M SMITH"
     );
+    let stale_card = h
+        .client
+        .put(format!("{}/api/cards/{card_num}", h.base_url))
+        .bearer_auth(&user_token)
+        .json(&json!({
+            "acctId": 10000000001_i64,
+            "embossedName": "ALICE SMITH",
+            "activeStatus": "Y",
+            "expirationDate": "2030-12-31",
+            "originalCard": card_orig
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(stale_card.status(), StatusCode::CONFLICT);
 
     // 6. Transaction add + view + list
     let add_tx = h

@@ -23,9 +23,10 @@ pub mod names {
     pub const TRANSACTION_CATEGORIES: &str = "transaction_categories";
     pub const USERS: &str = "users";
     pub const BATCH_JOBS: &str = "batch_jobs";
+    pub const REVOKED_TOKENS: &str = "revoked_tokens";
 }
 
-pub const DEFAULT_URI: &str = "mongodb://localhost:27017";
+pub const DEFAULT_URI: &str = "mongodb://localhost:27017/?directConnection=true";
 pub const DEFAULT_DB: &str = "carddemo";
 
 #[derive(Clone)]
@@ -95,6 +96,10 @@ impl Db {
     pub fn batch_jobs(&self) -> Collection<BatchJob> {
         self.db.collection(names::BATCH_JOBS)
     }
+    /// Signed-off JWT ids (`jti`, `expiresAt`), purged by a TTL index once the token expires.
+    pub fn revoked_tokens(&self) -> Collection<Document> {
+        self.db.collection(names::REVOKED_TOKENS)
+    }
 
     /// Creates the indexes equivalent to the VSAM cluster keys and AIX
     /// paths defined in the IDCAMS JCL (ACCTFILE, CARDFILE, XREFFILE,
@@ -116,6 +121,16 @@ impl Db {
                 .create_index(model)
                 .await?;
         }
+        let ttl = IndexModel::builder()
+            .keys(doc! { "expiresAt": 1 })
+            .options(
+                IndexOptions::builder()
+                    .expire_after(std::time::Duration::ZERO)
+                    .name("REVOKED_TOKENS_TTL".to_string())
+                    .build(),
+            )
+            .build();
+        self.revoked_tokens().create_index(ttl).await?;
         Ok(())
     }
 }
@@ -126,6 +141,12 @@ pub fn index_specs() -> Vec<(&'static str, Document, bool, &'static str)> {
     vec![
         (ACCOUNTS, doc! { "acctId": 1 }, true, "ACCTDATA_KSDS"),
         (CARDS, doc! { "cardNum": 1 }, true, "CARDDATA_KSDS"),
+        (
+            REVOKED_TOKENS,
+            doc! { "jti": 1 },
+            true,
+            "REVOKED_TOKENS_JTI",
+        ),
         (
             CARDS,
             doc! { "acctId": 1, "cardNum": 1 },

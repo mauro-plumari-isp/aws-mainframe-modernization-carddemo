@@ -96,6 +96,8 @@ export interface CardUpdateRequest {
   embossedName: string;
   activeStatus: string;
   expirationDate: string;
+  /** The card as originally read: the server rejects the update (409) if it changed since. */
+  originalCard: Card;
 }
 
 export interface CardUpdateResponse {

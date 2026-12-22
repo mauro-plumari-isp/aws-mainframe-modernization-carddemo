@@ -16,13 +16,18 @@ jobs:
   rust:
     name: cargo fmt / clippy / test (incl. batch parity)
     runs-on: ubuntu-latest
-    services:
-      mongo:
-        image: mirror.gcr.io/library/mongo:7
-        ports: ["27017:27017"]
     env:
-      MONGODB_URI: mongodb://localhost:27017
+      MONGODB_URI: mongodb://localhost:27017/?directConnection=true
     steps:
+      # Service containers cannot pass --replSet; transactions need a replica set.
+      - name: MongoDB single-node replica set
+        working-directory: .
+        run: |
+          docker run -d --name mongo -p 27017:27017 mirror.gcr.io/library/mongo:7 --replSet rs0
+          for i in $(seq 1 30); do
+            docker exec mongo mongosh --quiet --eval "try { rs.status() } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'localhost:27017'}]}) }; quit(db.hello().isWritablePrimary ? 0 : 1)" && break
+            sleep 2
+          done
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:

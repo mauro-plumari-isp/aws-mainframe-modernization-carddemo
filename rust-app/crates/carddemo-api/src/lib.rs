@@ -8,13 +8,9 @@ pub mod error;
 pub mod pagination;
 pub mod routes;
 
-use std::collections::HashSet;
-use std::sync::Arc;
-
 use axum::routing::{get, post};
 use axum::Router;
 use carddemo_core::Db;
-use tokio::sync::RwLock;
 use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
 
@@ -22,16 +18,11 @@ use tower_http::trace::TraceLayer;
 pub struct AppState {
     pub db: Db,
     pub jwt_secret: String,
-    pub revoked_tokens: Arc<RwLock<HashSet<String>>>,
 }
 
 impl AppState {
     pub fn new(db: Db, jwt_secret: String) -> Self {
-        Self {
-            db,
-            jwt_secret,
-            revoked_tokens: Arc::new(RwLock::new(HashSet::new())),
-        }
+        Self { db, jwt_secret }
     }
 }
 
