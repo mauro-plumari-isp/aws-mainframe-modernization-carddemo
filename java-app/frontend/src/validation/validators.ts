@@ -73,6 +73,16 @@ export function formatSsnDisplay(ssn: string): string {
   return `${d.slice(0, 3)}-${d.slice(3, 5)}-${d.slice(5, 9)}`;
 }
 
+/** Format a signed decimal amount as COBOL PIC -9(8).99 (`[+-]\d{8}\.\d{2}`) for TransactionController.add. */
+export function formatCobolTranAmount(raw: string): string {
+  const trimmed = raw.trim();
+  const m = trimmed.match(/^([+-]?)(\d{1,8})\.(\d{2})$/);
+  if (!m) return trimmed;
+  const sign = m[1] === '-' ? '-' : '+';
+  const intPart = m[2].padStart(8, '0');
+  return `${sign}${intPart}.${m[3]}`;
+}
+
 // COSGN00C
 export function validateSignon(userId: string, password: string): ValidationResult {
   if (!userId.trim()) return fail('Please enter User ID ...', 'userId');

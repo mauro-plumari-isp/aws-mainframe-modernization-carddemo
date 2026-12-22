@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AccountFormValues,
+  formatCobolTranAmount,
   formatSsnDisplay,
   isValidIsoDate,
   isValidPhone,
@@ -192,6 +193,9 @@ describe('COTRN02C transaction add validation', () => {
     expect(
       validateTransactionAdd({ ...validTranForm, confirm: 'X' }).message,
     ).toBe('Invalid value. Valid values are (Y/N)...');
+    expect(formatCobolTranAmount('125.50')).toBe('+00000125.50');
+    expect(formatCobolTranAmount('-42.05')).toBe('-00000042.05');
+    expect(formatCobolTranAmount('+00000125.50')).toBe('+00000125.50');
   });
 });
 

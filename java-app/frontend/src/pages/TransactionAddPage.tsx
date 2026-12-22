@@ -8,6 +8,7 @@ import {
   TransactionTypeDto,
 } from '../types/api';
 import {
+  formatCobolTranAmount,
   TransactionAddValues,
   validateTransactionAdd,
 } from '../validation/validators';
@@ -67,20 +68,25 @@ export const TransactionAddPage: React.FC = () => {
     setError(null);
     setLoading(true);
     try {
-      const page = await api.listTransactions({ page: 0, size: 1 });
-      const last = page.content[0];
+      let pageNum = 0;
+      let page = await api.listTransactions({ page: pageNum, size: 100 });
+      while (page.hasNext && pageNum < 100) {
+        pageNum += 1;
+        page = await api.listTransactions({ page: pageNum, size: 100 });
+      }
+      const last = page.content[page.content.length - 1];
       if (!last) {
         setError('No previous transaction available to copy');
         return;
       }
-      setForm({
-        acctId: '',
-        cardNum: last.cardNum,
+      setForm((prev) => ({
+        acctId: prev.acctId,
+        cardNum: prev.cardNum,
         typeCd: last.typeCd,
         catCd: String(last.catCd).padStart(4, '0'),
         source: last.source,
         description: last.description,
-        amount: last.amount.toFixed(2),
+        amount: formatCobolTranAmount(last.amount.toFixed(2)),
         origDate: last.origTs.slice(0, 10),
         procDate: last.procTs.slice(0, 10),
         merchantId: String(last.merchantId),
@@ -88,7 +94,7 @@ export const TransactionAddPage: React.FC = () => {
         merchantCity: last.merchantCity,
         merchantZip: last.merchantZip,
         confirm: '',
-      });
+      }));
       setInfo('Copied fields from last transaction');
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Unable to copy last transaction');
@@ -118,7 +124,7 @@ export const TransactionAddPage: React.FC = () => {
         catCd: form.catCd.trim(),
         source: form.source.trim(),
         description: form.description.trim(),
-        amount: form.amount.trim(),
+        amount: formatCobolTranAmount(form.amount),
         origDate: form.origDate.trim(),
         procDate: form.procDate.trim(),
         merchantId: form.merchantId.trim(),
