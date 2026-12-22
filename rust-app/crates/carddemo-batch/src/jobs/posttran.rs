@@ -140,6 +140,8 @@ pub async fn run_posttran(db: &Db, job_id: &str, params: &Value) -> Result<JobOu
         accts.insert(a.acct_id, a);
     }
 
+    let orig_accts = accts.clone();
+
     let mut tcatbals: HashMap<(i64, String, i32), TranCatBalance> = HashMap::new();
     let mut cursor = db.tran_cat_balances().find(doc! {}).await?;
     while let Some(b) = cursor.try_next().await? {
@@ -268,10 +270,18 @@ pub async fn run_posttran(db: &Db, job_id: &str, params: &Value) -> Result<JobOu
 
     // Persist changes to MongoDB
     let upsert = ReplaceOptions::builder().upsert(true).build();
+    // Apply deltas so online updates made while the job ran are kept.
     for acct in dirty_accts.values() {
+        let orig = &orig_accts[&acct.acct_id];
         db.accounts()
-            .replace_one(doc! { "acctId": acct.acct_id }, acct)
-            .with_options(upsert.clone())
+            .update_one(
+                doc! { "acctId": acct.acct_id },
+                doc! { "$inc": {
+                    "currBal": (acct.curr_bal - orig.curr_bal).to_bson(),
+                    "currCycCredit": (acct.curr_cyc_credit - orig.curr_cyc_credit).to_bson(),
+                    "currCycDebit": (acct.curr_cyc_debit - orig.curr_cyc_debit).to_bson(),
+                } },
+            )
             .await?;
     }
     for tcb in dirty_tcatbals.values() {

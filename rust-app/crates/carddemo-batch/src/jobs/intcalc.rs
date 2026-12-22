@@ -9,7 +9,7 @@ use carddemo_core::{
 };
 use chrono::Utc;
 use futures::TryStreamExt;
-use mongodb::{bson::doc, options::ReplaceOptions};
+use mongodb::bson::doc;
 use rust_decimal_macros::dec;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -121,7 +121,7 @@ pub async fn run_intcalc(db: &Db, params: &Value) -> Result<JobOutcome> {
     let mut ws_tranid_suffix: u64 = 0;
     let mut sys_txns: Vec<Transaction> = Vec::new();
     let mut systran_lines = String::new();
-    let mut updated_accts: Vec<Account> = Vec::new();
+    let mut updated_accts: Vec<(Account, Money)> = Vec::new();
     let mut current_acct: Option<Account> = None;
     let mut current_xref: Option<CardXref> = None;
 
@@ -133,7 +133,7 @@ pub async fn run_intcalc(db: &Db, params: &Value) -> Result<JobOutcome> {
                     prev.curr_bal += ws_total_int;
                     prev.curr_cyc_credit = Money::ZERO;
                     prev.curr_cyc_debit = Money::ZERO;
-                    updated_accts.push(prev);
+                    updated_accts.push((prev, ws_total_int));
                 }
             } else {
                 ws_first_time = false;
@@ -203,11 +203,19 @@ pub async fn run_intcalc(db: &Db, params: &Value) -> Result<JobOutcome> {
     // immediately on EOF without calling 1050-UPDATE-ACCOUNT for the final account.
     // We preserve this exact COBOL behavior for 100% parity with CBACT04C.
 
-    let upsert = ReplaceOptions::builder().upsert(true).build();
-    for acct in &updated_accts {
+    // Add the interest instead of rewriting the balance read at start (online updates are kept).
+    for (acct, interest) in &updated_accts {
         db.accounts()
-            .replace_one(doc! { "acctId": acct.acct_id }, acct)
-            .with_options(upsert.clone())
+            .update_one(
+                doc! { "acctId": acct.acct_id },
+                doc! {
+                    "$inc": { "currBal": interest.to_bson() },
+                    "$set": {
+                        "currCycCredit": Money::ZERO.to_bson(),
+                        "currCycDebit": Money::ZERO.to_bson(),
+                    },
+                },
+            )
             .await?;
     }
     if !sys_txns.is_empty() {
