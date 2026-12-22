@@ -5,6 +5,15 @@ import { BmsScreen } from '../components/BmsScreen';
 import type { Card } from '../types';
 import { padAcctId, validateCardLookup, validateCardUpdate } from '../validation/validators';
 
+function buildExpirationDate(yearRaw: string, monRaw: string, dayRaw: string): string {
+  const y = Number(yearRaw.trim());
+  const m = Number(monRaw.trim());
+  const rawDay = Number(dayRaw || '1');
+  const maxDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const clampedDay = Math.min(Math.max(1, rawDay), maxDay);
+  return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
+}
+
 export function CardUpdateScreen() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -77,7 +86,7 @@ export function CardUpdateScreen() {
       return;
     }
 
-    const nextExp = `${expYear.trim()}-${expMon.trim().padStart(2, '0')}-${(expDay || '01').padStart(2, '0')}`;
+    const nextExp = buildExpirationDate(expYear, expMon, expDay);
     if (
       embossedName.trim() === origCard.embossedName.trim() &&
       activeStatus.trim().toUpperCase() === origCard.activeStatus.trim().toUpperCase() &&
@@ -108,7 +117,7 @@ export function CardUpdateScreen() {
     setBusy(true);
     setErrMsg('');
     try {
-      const nextExp = `${expYear.trim()}-${expMon.trim().padStart(2, '0')}-${(expDay || '01').padStart(2, '0')}`;
+      const nextExp = buildExpirationDate(expYear, expMon, expDay);
       const res = await api.updateCard(origCard.cardNum, {
         acctId: origCard.acctId,
         embossedName: embossedName.trim(),
