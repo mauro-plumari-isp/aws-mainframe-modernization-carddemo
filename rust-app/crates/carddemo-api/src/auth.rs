@@ -94,6 +94,16 @@ impl FromRequestParts<AppState> for AdminUser {
         if !claims.is_admin() {
             return Err(ApiError::forbidden("Admin privileges required"));
         }
+        // The token's role may be stale: the user could have been deleted or demoted.
+        let user = state
+            .db
+            .users()
+            .find_one(doc! { "userId": &claims.sub })
+            .await?
+            .ok_or_else(|| ApiError::unauthorized("User not found. Try again ...", None))?;
+        if user.user_type != "A" {
+            return Err(ApiError::forbidden("Admin privileges required"));
+        }
         Ok(AdminUser(claims))
     }
 }
