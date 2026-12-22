@@ -29,10 +29,18 @@ pub async fn run_tranbkp(db: &Db, params: &Value) -> Result<JobOutcome> {
         .try_collect()
         .await?;
 
-    db.transaction_backups().delete_many(doc! {}).await?;
-    if !txns.is_empty() {
-        db.transaction_backups().insert_many(&txns).await?;
+    if txns.is_empty() {
+        let existing_bkp = db.transaction_backups().count_documents(doc! {}).await?;
+        writeln!(
+            log,
+            "NO TRANSACTIONS TO BACK UP; PRESERVING EXISTING SNAPSHOT ({existing_bkp:09} RECORDS)"
+        )?;
+        writeln!(log, "END OF EXECUTION OF JOB TRANBKP")?;
+        return Ok(JobOutcome::with_rc(4, log, Vec::new()));
     }
+
+    db.transaction_backups().delete_many(doc! {}).await?;
+    db.transaction_backups().insert_many(&txns).await?;
 
     let mut bkup_content = String::with_capacity(txns.len() * 351);
     for tx in &txns {
