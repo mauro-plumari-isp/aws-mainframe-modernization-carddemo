@@ -11,7 +11,7 @@ use chrono::Utc;
 use futures::TryStreamExt;
 use mongodb::{bson::doc, options::ReplaceOptions};
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 
 use crate::{format::format_reject_record, jobs::JobOutcome};
@@ -146,7 +146,14 @@ pub async fn run_posttran(db: &Db, job_id: &str, params: &Value) -> Result<JobOu
         tcatbals.insert((b.acct_id, b.type_cd.clone(), b.cat_cd), b);
     }
 
+    let mut existing_tran_ids: HashSet<String> = HashSet::new();
+    let mut cursor = db.transactions().find(doc! {}).await?;
+    while let Some(t) = cursor.try_next().await? {
+        existing_tran_ids.insert(t.tran_id);
+    }
+
     let mut tran_count: u64 = 0;
+    let mut skipped_count: u64 = 0;
     let mut reject_count: u64 = 0;
     let mut reject_lines = String::new();
     let mut new_rejects: Vec<DailyReject> = Vec::new();
@@ -155,6 +162,10 @@ pub async fn run_posttran(db: &Db, job_id: &str, params: &Value) -> Result<JobOu
     let mut dirty_tcatbals: HashMap<(i64, String, i32), TranCatBalance> = HashMap::new();
 
     for tran in daily_txns {
+        if existing_tran_ids.contains(&tran.tran_id) {
+            skipped_count += 1;
+            continue;
+        }
         tran_count += 1;
         let mut reason_code: i32 = 0;
         let mut reason_desc = String::new();
@@ -237,6 +248,7 @@ pub async fn run_posttran(db: &Db, job_id: &str, params: &Value) -> Result<JobOu
             }
 
             // 2900-WRITE-TRANSACTION-FILE
+            existing_tran_ids.insert(tran.tran_id.clone());
             let mut posted = tran;
             posted.proc_ts = proc_ts;
             posted_txns.push(posted);
@@ -285,6 +297,13 @@ pub async fn run_posttran(db: &Db, job_id: &str, params: &Value) -> Result<JobOu
         db.daily_rejects().insert_many(&new_rejects).await?;
     }
 
+    if skipped_count > 0 {
+        writeln!(
+            log,
+            "TRANSACTIONS SKIPPED (ALREADY POSTED) :{:09}",
+            skipped_count
+        )?;
+    }
     writeln!(log, "TRANSACTIONS PROCESSED :{:09}", tran_count)?;
     writeln!(log, "TRANSACTIONS REJECTED  :{:09}", reject_count)?;
     writeln!(log, "END OF EXECUTION OF PROGRAM CBTRN02C")?;
