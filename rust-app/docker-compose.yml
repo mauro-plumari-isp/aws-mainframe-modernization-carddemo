@@ -10,12 +10,13 @@ x-rust: &rust
     MONGODB_URI: mongodb://mongo:27017
     MONGODB_DB: carddemo
     RUST_LOG: ${RUST_LOG:-info}
-    JWT_SECRET: ${JWT_SECRET:-change-me-carddemo-dev-secret}
+    JWT_SECRET: ${JWT_SECRET:-}
 
 services:
   mongo:
     image: ${BASE_REGISTRY:-public.ecr.aws/docker/library}/mongo:7
-    ports: ["27017:27017"]
+    # Bound to loopback only: MongoDB runs without authentication in this dev stack.
+    ports: ["127.0.0.1:27017:27017"]
     volumes: [mongo-data:/data/db]
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
@@ -41,7 +42,7 @@ services:
   api:
     <<: *rust
     command: ["carddemo-api"]
-    ports: ["8080:8080"]
+    ports: ["127.0.0.1:8080:8080"]
     depends_on:
       seed: { condition: service_completed_successfully }
     healthcheck:
@@ -62,7 +63,7 @@ services:
       context: ./frontend
       args:
         BASE_REGISTRY: ${BASE_REGISTRY:-public.ecr.aws/docker/library}
-    ports: ["3000:80"]
+    ports: ["127.0.0.1:3000:80"]
     depends_on:
       api: { condition: service_healthy }
 

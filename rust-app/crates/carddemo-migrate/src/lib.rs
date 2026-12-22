@@ -29,9 +29,22 @@ pub fn records(content: &str) -> impl Iterator<Item = &str> {
 }
 
 /// acctdata.txt — CVACT01Y (300 bytes)
+/// Rejects records shorter than the copybook fields read from them
+/// (a truncated row would otherwise yield empty trailing fields).
+fn ensure_complete(r: &FixedReader, line: &str) -> Result<()> {
+    if line.len() < r.position() {
+        bail!(
+            "record too short: {} bytes, layout needs {}",
+            line.len(),
+            r.position()
+        );
+    }
+    Ok(())
+}
+
 pub fn parse_account(line: &str) -> Result<Account> {
     let mut r = FixedReader::new(line);
-    Ok(Account {
+    let rec = Account {
         acct_id: num(&mut r, 11)?,
         active_status: r.text(1),
         curr_bal: money(&mut r, 12)?,
@@ -44,36 +57,42 @@ pub fn parse_account(line: &str) -> Result<Account> {
         curr_cyc_debit: money(&mut r, 12)?,
         addr_zip: r.text(10),
         group_id: r.text(10),
-    })
+    };
+    ensure_complete(&r, line)?;
+    Ok(rec)
 }
 
 /// carddata.txt — CVACT02Y (150 bytes)
 pub fn parse_card(line: &str) -> Result<Card> {
     let mut r = FixedReader::new(line);
-    Ok(Card {
+    let rec = Card {
         card_num: r.text(16),
         acct_id: num(&mut r, 11)?,
         cvv_cd: num(&mut r, 3)? as i32,
         embossed_name: r.text(50),
         expiration_date: r.text(10),
         active_status: r.text(1),
-    })
+    };
+    ensure_complete(&r, line)?;
+    Ok(rec)
 }
 
 /// cardxref.txt — CVACT03Y (50 bytes)
 pub fn parse_xref(line: &str) -> Result<CardXref> {
     let mut r = FixedReader::new(line);
-    Ok(CardXref {
+    let rec = CardXref {
         card_num: r.text(16),
         cust_id: num(&mut r, 9)?,
         acct_id: num(&mut r, 11)?,
-    })
+    };
+    ensure_complete(&r, line)?;
+    Ok(rec)
 }
 
 /// custdata.txt — CVCUS01Y (500 bytes)
 pub fn parse_customer(line: &str) -> Result<Customer> {
     let mut r = FixedReader::new(line);
-    Ok(Customer {
+    let rec = Customer {
         cust_id: num(&mut r, 9)?,
         first_name: r.text(25),
         middle_name: r.text(25),
@@ -92,13 +111,15 @@ pub fn parse_customer(line: &str) -> Result<Customer> {
         eft_account_id: r.text(10),
         pri_card_holder_ind: r.text(1),
         fico_credit_score: num(&mut r, 3)? as i32,
-    })
+    };
+    ensure_complete(&r, line)?;
+    Ok(rec)
 }
 
 /// dailytran.txt — CVTRA06Y (350 bytes); same layout as CVTRA05Y.
 pub fn parse_transaction(line: &str) -> Result<Transaction> {
     let mut r = FixedReader::new(line);
-    Ok(Transaction {
+    let rec = Transaction {
         tran_id: r.text(16),
         type_cd: r.text(2),
         cat_cd: num(&mut r, 4)? as i32,
@@ -112,48 +133,58 @@ pub fn parse_transaction(line: &str) -> Result<Transaction> {
         card_num: r.text(16),
         orig_ts: r.text(26),
         proc_ts: r.text(26),
-    })
+    };
+    ensure_complete(&r, line)?;
+    Ok(rec)
 }
 
 /// discgrp.txt — CVTRA02Y (50 bytes)
 pub fn parse_disclosure_group(line: &str) -> Result<DisclosureGroup> {
     let mut r = FixedReader::new(line);
-    Ok(DisclosureGroup {
+    let rec = DisclosureGroup {
         acct_group_id: r.text(10),
         tran_type_cd: r.text(2),
         tran_cat_cd: num(&mut r, 4)? as i32,
         int_rate: money(&mut r, 6)?,
-    })
+    };
+    ensure_complete(&r, line)?;
+    Ok(rec)
 }
 
 /// tcatbal.txt — CVTRA01Y (50 bytes)
 pub fn parse_tran_cat_balance(line: &str) -> Result<TranCatBalance> {
     let mut r = FixedReader::new(line);
-    Ok(TranCatBalance {
+    let rec = TranCatBalance {
         acct_id: num(&mut r, 11)?,
         type_cd: r.text(2),
         cat_cd: num(&mut r, 4)? as i32,
         balance: money(&mut r, 11)?,
-    })
+    };
+    ensure_complete(&r, line)?;
+    Ok(rec)
 }
 
 /// trantype.txt — CVTRA03Y (60 bytes)
 pub fn parse_transaction_type(line: &str) -> Result<TransactionType> {
     let mut r = FixedReader::new(line);
-    Ok(TransactionType {
+    let rec = TransactionType {
         type_cd: r.text(2),
         description: r.text(50),
-    })
+    };
+    ensure_complete(&r, line)?;
+    Ok(rec)
 }
 
 /// trancatg.txt — CVTRA04Y (60 bytes)
 pub fn parse_transaction_category(line: &str) -> Result<TransactionCategory> {
     let mut r = FixedReader::new(line);
-    Ok(TransactionCategory {
+    let rec = TransactionCategory {
         type_cd: r.text(2),
         cat_cd: num(&mut r, 4)? as i32,
         description: r.text(50),
-    })
+    };
+    ensure_complete(&r, line)?;
+    Ok(rec)
 }
 
 /// A USRSEC record before password hashing — CSUSR01Y (80 bytes).
