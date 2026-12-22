@@ -153,6 +153,11 @@ pub async fn run_posttran(db: &Db, job_id: &str, params: &Value) -> Result<JobOu
     while let Some(t) = cursor.try_next().await? {
         existing_tran_ids.insert(t.tran_id);
     }
+    // A clearing TRANBKP moves posted transactions to the backup collection.
+    let mut cursor = db.transaction_backups().find(doc! {}).await?;
+    while let Some(t) = cursor.try_next().await? {
+        existing_tran_ids.insert(t.tran_id);
+    }
 
     let mut tran_count: u64 = 0;
     let mut skipped_count: u64 = 0;
