@@ -1,0 +1,12 @@
+spring:
+  main:
+    web-application-type: none
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/carddemo}
+carddemo:
+  migrate:
+    data-dir: ${CARDDEMO_DATA_DIR:../app/data/ASCII}
+    run-on-startup: true
+    # TRANFILE.jcl loads TRANSACT from the daily file; default keeps TRANSACT empty until POSTTRAN runs.
+    load-initial-transactions: ${CARDDEMO_LOAD_INITIAL_TRANSACTIONS:false}
