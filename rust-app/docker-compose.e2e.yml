@@ -10,6 +10,8 @@ services:
       E2E_VIDEO: ${E2E_VIDEO:-}
     volumes:
       - ./e2e:/e2e
+      # Container-only node_modules: never overwrites (as root) the host's install.
+      - /e2e/node_modules
     command: ["bash", "-lc", "npm ci && npx playwright test"]
     depends_on:
       frontend: { condition: service_started }
