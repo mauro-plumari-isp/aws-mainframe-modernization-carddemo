@@ -46,6 +46,33 @@ pub async fn run_intcalc(db: &Db, params: &Value) -> Result<JobOutcome> {
         .and_then(|v| v.as_str())
         .map(String::from);
 
+    let force = params
+        .get("force")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    if !force {
+        let filter = doc! {
+            "source": "System",
+            "tranId": {
+                "$gte": format!("{parm_date}000000"),
+                "$lte": format!("{parm_date}999999"),
+            },
+        };
+        let in_sys = db
+            .system_transactions()
+            .count_documents(filter.clone())
+            .await?;
+        let in_main = db.transactions().count_documents(filter).await?;
+        if in_sys > 0 || in_main > 0 {
+            writeln!(
+                log,
+                "INTEREST ALREADY CALCULATED FOR RUN DATE {parm_date} (system_transactions={in_sys}, transactions={in_main}); SKIPPING TO AVOID DOUBLE-CHARGING"
+            )?;
+            writeln!(log, "END OF EXECUTION OF PROGRAM CBACT04C")?;
+            return Ok(JobOutcome::with_rc(4, log, Vec::new()));
+        }
+    }
+
     // Clear staging collection (replaces SYSTRAN(+1) DISP=(NEW,CATLG,DELETE))
     db.system_transactions().delete_many(doc! {}).await?;
 
