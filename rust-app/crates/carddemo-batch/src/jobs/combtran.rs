@@ -4,7 +4,7 @@ use anyhow::Result;
 use carddemo_core::{db::Db, models::Transaction};
 use futures::TryStreamExt;
 use mongodb::{
-    bson::{doc, to_document},
+    bson::{doc, to_raw_document_buf},
     options::ReplaceOptions,
 };
 use serde_json::Value;
@@ -39,7 +39,7 @@ pub async fn run_combtran(db: &Db, _params: &Value) -> Result<JobOutcome> {
             .transactions()
             .update_one(
                 doc! { "tranId": &tx.tran_id },
-                doc! { "$setOnInsert": to_document(tx)? },
+                doc! { "$setOnInsert": to_raw_document_buf(tx)?.to_document()? },
             )
             .upsert(true)
             .await?;
