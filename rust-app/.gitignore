@@ -4,3 +4,5 @@ dist/
 playwright-report/
 test-results/
 .env
+e2e/demo/logs/
+e2e/demo/out/
