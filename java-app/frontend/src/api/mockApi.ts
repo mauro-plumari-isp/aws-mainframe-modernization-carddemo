@@ -520,10 +520,22 @@ export async function mockRequest<T>(
     }
     const nextNum = mockTransactions.length + 1;
     const tranId = `0000000000000${String(nextNum).padStart(3, '0')}`;
-    const cardNum =
-      req.cardNum?.trim() ||
-      (req.acctId && mockAccounts[req.acctId]?.cards[0]) ||
-      '4000000000000001';
+    let cardNum = req.cardNum?.trim() ?? '';
+    if (cardNum) {
+      if (!mockCards.some((c) => c.cardNum === cardNum)) {
+        throw new ApiClientError(404, 'Card Number NOT found...', 'cardNum');
+      }
+    } else if (req.acctId?.trim()) {
+      const rawAcct = req.acctId.trim();
+      const paddedAcct = /^\d+$/.test(rawAcct) ? rawAcct.padStart(11, '0') : rawAcct;
+      const acctRec = mockAccounts[paddedAcct];
+      if (!acctRec || acctRec.cards.length === 0) {
+        throw new ApiClientError(404, 'Account ID NOT found...', 'acctId');
+      }
+      cardNum = acctRec.cards[0];
+    } else {
+      throw new ApiClientError(400, 'Account or Card Number must be entered...', 'acctId');
+    }
     mockTransactions.push({
       tranId,
       typeCd: req.typeCd,
