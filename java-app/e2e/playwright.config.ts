@@ -5,7 +5,7 @@ export default defineConfig({
   // Tests share one seeded database and run in file order (online flows, then batch, then admin).
   fullyParallel: false,
   workers: 1,
-  timeout: 120_000,
+  timeout: 45_000,
   expect: { timeout: 15_000 },
   retries: process.env.CI ? 1 : 0,
   reporter: [['list'], ['html', { open: 'never' }]],

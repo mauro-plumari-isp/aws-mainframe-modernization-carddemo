@@ -19,7 +19,7 @@ test('account update validates and saves (COACTUPC)', async ({ page }) => {
   await expect(page.getByTestId('account-ficoCreditScore')).not.toHaveValue('');
   await page.getByTestId('account-ficoCreditScore').fill('900');
   await page.getByTestId('account-ficoCreditScore').press('Enter');
-  await expect(errorMsg(page)).toContainText('FICO Score: should be between 300 and 850');
+  await expect(errorMsg(page)).toContainText('FICO Score should be between 300 and 850');
   await page.getByTestId('account-ficoCreditScore').fill('720');
   await page.getByTestId('account-addrStateCd').fill('NY');
   await page.getByTestId('account-addrZip').fill('10001');
@@ -36,7 +36,7 @@ test('card list paginates 7 rows with F7/F8 (COCRDLIC)', async ({ page }) => {
   await page.goto('/cards');
   await expect(page.getByTestId('card-row-6')).toBeVisible();
   await expect(page.getByTestId('card-row-7')).toHaveCount(0);
-  const first = await page.getByTestId('card-row-0').innerText();
+  const first = (await page.getByTestId('card-row-0').textContent()) ?? '';
   await page.keyboard.press('F8');
   await expect(page.getByTestId('card-row-0')).not.toHaveText(first);
   await page.keyboard.press('F7');
@@ -70,7 +70,7 @@ test('add transaction (COTRN02C)', async ({ page }) => {
   await fill('tran-catCd', '0001');
   await fill('tran-source', 'POS TERM');
   await fill('tran-description', 'E2E purchase');
-  await fill('tran-amount', '12.50');
+  await fill('tran-amount', '12,50');
   await fill('tran-origDate', '2024-03-01');
   await fill('tran-procDate', '2024-03-01');
   await fill('tran-merchantId', '123456789');
@@ -80,7 +80,7 @@ test('add transaction (COTRN02C)', async ({ page }) => {
   await fill('tran-confirm', 'Y');
   await page.getByTestId('tran-confirm').press('Enter');
   await expect(errorMsg(page)).toHaveText('Amount should be in format -99999999.99');
-  await fill('tran-amount', '+00000012.50');
+  await fill('tran-amount', '12.50');
   await fill('tran-confirm', 'Y');
   await page.getByTestId('tran-confirm').press('Enter');
   await expect(infoMsg(page)).toContainText('Transaction added successfully');

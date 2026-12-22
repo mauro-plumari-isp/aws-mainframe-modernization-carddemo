@@ -7,6 +7,11 @@ export async function signon(page: Page, userId: string, password = 'PASSWORD') 
   await page.getByTestId('signon-userid').fill(userId);
   await page.getByTestId('signon-password').fill(password);
   await page.getByTestId('signon-password').press('Enter');
+  await page.waitForFunction(
+    () =>
+      !location.pathname.startsWith('/signon') ||
+      (document.querySelector('[data-testid=message-error]')?.textContent ?? '').trim().length > 0,
+  );
 }
 
 export const errorMsg = (page: Page) => page.getByTestId('message-error');
