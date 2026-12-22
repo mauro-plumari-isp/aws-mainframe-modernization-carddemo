@@ -10,7 +10,7 @@ services:
   mongo:
     image: mongo:7.0
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 5s
@@ -43,8 +43,6 @@ services:
     environment:
       MONGODB_URI: mongodb://mongo:27017/carddemo
       SERVER_PORT: "8081"
-    ports:
-      - "8081:8081"
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -63,7 +61,7 @@ services:
     environment:
       MONGODB_URI: mongodb://mongo:27017/carddemo
       CARDDEMO_BATCH_URL: http://batch:8081
-      JWT_SECRET: ${JWT_SECRET:-carddemo-compose-secret-change-me-0123456789abcdef}
+      JWT_SECRET: ${JWT_SECRET:-}
     ports:
       - "8080:8080"
     depends_on:

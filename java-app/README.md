@@ -20,6 +20,9 @@ docker compose up -d --build --wait     # mongo, migrate (seed), batch, api, fro
 open http://localhost:3000              # React UI   (API: http://localhost:8080/api)
 ```
 
+Set `JWT_SECRET` (at least 32 bytes) to keep tokens valid across API restarts; without it the API signs with a random per-process key.
+Only the UI (3000) and API (8080) are published; MongoDB is bound to 127.0.0.1 and the batch service is reachable only through the admin API.
+
 Sign on with the users of `DUSRSECJ.jcl`: `ADMIN001` / `PASSWORD` (admin) or `USER0001` / `PASSWORD` (user).
 The `migrate` container drops and reloads every collection from `app/data/ASCII` on each start.
 If Maven Central rate-limits your network, pass a mirror: `MAVEN_MIRROR_URL=https://maven-central.storage-download.googleapis.com/maven2/ docker compose build`.
