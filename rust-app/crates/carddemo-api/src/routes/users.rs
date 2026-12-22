@@ -242,13 +242,9 @@ pub async fn update_user(
             Some("LNAME"),
         ));
     }
+    // Unlike COBOL COUSR02C (which pre-filled the plaintext password), GET /api/users/{id}
+    // never returns passwordHash, so an empty password here means "keep existing password".
     let password = req.password.trim();
-    if password.is_empty() {
-        return Err(ApiError::bad_request(
-            "Password can NOT be empty...",
-            Some("PASSWD"),
-        ));
-    }
     let user_type = normalize_credential(&req.user_type);
     if user_type.is_empty() {
         return Err(ApiError::bad_request(
@@ -270,7 +266,7 @@ pub async fn update_user(
         .await?
         .ok_or_else(|| ApiError::not_found("User ID NOT found...", Some("USRIDIN")))?;
 
-    let pwd_changed = !verify_password(password, &existing.password_hash);
+    let pwd_changed = !password.is_empty() && !verify_password(password, &existing.password_hash);
     let modified = first_name != existing.first_name
         || last_name != existing.last_name
         || user_type != existing.user_type

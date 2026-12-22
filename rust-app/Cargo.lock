@@ -427,7 +427,7 @@ name = "carddemo-batch"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "base64",
+ "base64 0.22.1",
  "carddemo-core",
  "carddemo-migrate",
  "chrono",
