@@ -1,0 +1,34 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/carddemo-core",
+    "crates/carddemo-api",
+    "crates/carddemo-batch",
+    "crates/carddemo-migrate",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+carddemo-core = { path = "crates/carddemo-core" }
+anyhow = "1"
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rust_decimal = { version = "1.36", features = ["serde-str"] }
+rust_decimal_macros = "1.36"
+chrono = { version = "0.4", features = ["serde"] }
+mongodb = "3"
+futures = "0.3"
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+clap = { version = "4", features = ["derive", "env"] }
+axum = "0.8"
+tower-http = { version = "0.6", features = ["cors", "trace", "fs"] }
+jsonwebtoken = "9"
+argon2 = "0.5"
+password-hash = { version = "0.5", features = ["getrandom"] }

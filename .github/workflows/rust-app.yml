@@ -1,0 +1,103 @@
+name: rust-app
+
+on:
+  push:
+    branches: [main]
+    paths: ["rust-app/**", "app/data/ASCII/**", "app/jcl/DUSRSECJ.jcl", ".github/workflows/rust-app.yml"]
+  pull_request:
+    paths: ["rust-app/**", "app/data/ASCII/**", "app/jcl/DUSRSECJ.jcl", ".github/workflows/rust-app.yml"]
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: rust-app
+
+jobs:
+  rust:
+    name: cargo fmt / clippy / test (incl. batch parity)
+    runs-on: ubuntu-latest
+    env:
+      MONGODB_URI: mongodb://localhost:27017/?directConnection=true
+    steps:
+      # Service containers cannot pass --replSet; transactions need a replica set.
+      - name: MongoDB single-node replica set
+        working-directory: .
+        run: |
+          docker run -d --name mongo -p 27017:27017 mirror.gcr.io/library/mongo:7 --replSet rs0
+          for i in $(seq 1 30); do
+            docker exec mongo mongosh --quiet --eval "try { rs.status() } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'localhost:27017'}]}) }; quit(db.hello().isWritablePrimary ? 0 : 1)" && break
+            sleep 2
+          done
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-app
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+
+  frontend:
+    name: frontend lint / test / build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust-app/frontend
+    steps:
+      - uses: actions/checkout@v4
+      # The frontend workstream lands separately; skip until rust-app/frontend exists.
+      - id: present
+        working-directory: .
+        run: echo "frontend=$([ -f rust-app/frontend/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.present.outputs.frontend == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: steps.present.outputs.frontend == 'true'
+        run: npm ci
+      - if: steps.present.outputs.frontend == 'true'
+        run: npm run lint
+      - if: steps.present.outputs.frontend == 'true'
+        run: npm test
+      - if: steps.present.outputs.frontend == 'true'
+        run: npm run build
+
+  e2e:
+    name: E2E (docker compose + Playwright)
+    runs-on: ubuntu-latest
+    needs: [rust, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - id: present
+        working-directory: .
+        run: echo "frontend=$([ -f rust-app/frontend/Dockerfile ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.present.outputs.frontend != 'true'
+        run: echo "::warning::rust-app/frontend not present yet; E2E skipped"
+      - name: Build and start the stack
+        if: steps.present.outputs.frontend == 'true'
+        env:
+          BASE_REGISTRY: mirror.gcr.io/library
+          JWT_SECRET: carddemo-ci-e2e-jwt-secret-key-32b
+        run: docker compose up -d --build --wait mongo api batch-worker frontend
+      - name: Run Playwright suite
+        if: steps.present.outputs.frontend == 'true'
+        env:
+          CI: "true"
+          BASE_REGISTRY: mirror.gcr.io/library
+          JWT_SECRET: carddemo-ci-e2e-jwt-secret-key-32b
+        run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml run --rm e2e
+      - name: Stack logs
+        if: always() && steps.present.outputs.frontend == 'true'
+        run: docker compose logs --no-color > compose-logs.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.present.outputs.frontend == 'true'
+        with:
+          name: e2e-report
+          path: |
+            rust-app/e2e/playwright-report
+            rust-app/e2e/test-results
+            rust-app/compose-logs.txt
+      - if: always() && steps.present.outputs.frontend == 'true'
+        run: docker compose down -v
