@@ -42,7 +42,7 @@ services:
   api:
     <<: *rust
     command: ["carddemo-api"]
-    ports: ["8080:8080"]
+    ports: ["127.0.0.1:8080:8080"]
     depends_on:
       seed: { condition: service_completed_successfully }
     healthcheck:
@@ -63,7 +63,7 @@ services:
       context: ./frontend
       args:
         BASE_REGISTRY: ${BASE_REGISTRY:-public.ecr.aws/docker/library}
-    ports: ["3000:80"]
+    ports: ["127.0.0.1:3000:80"]
     depends_on:
       api: { condition: service_healthy }
 
