@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CardDemo console</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0f14; }
+  body { display: flex; flex-direction: column; font-family: "DejaVu Sans Mono", monospace; }
+  #bar { padding: 10px 16px; font: 600 15px "DejaVu Sans", sans-serif; color: #cfd8e3; background: #18202b; border-bottom: 1px solid #2a3442; }
+  #bar small { display: block; font-weight: 400; color: #8b98a8; margin-top: 2px; font-size: 12px; }
+  #out { flex: 1; overflow: hidden; padding: 14px 16px; font-size: 14px; line-height: 19px; white-space: pre-wrap; word-break: break-all; color: #d6dde6; }
+  body.cobol #out { color: #3cff4f; background: #000; }
+  body.cobol #bar { background: #061806; color: #9dff9d; border-color: #1d3d1d; }
+  .cmd { color: #ffd866; } body.cobol .cmd { color: #ffff55; }
+  .ok { color: #7ee787; } .bad { color: #ff7b72; } .dim { color: #7d8896; } .hl { color: #79c0ff; font-weight: bold; }
+  .cursor { display: inline-block; width: 8px; background: currentColor; animation: b 1s steps(1) infinite; }
+  @keyframes b { 50% { opacity: 0; } }
+</style>
+</head>
+<body>
+<div id="bar"><span id="title"></span><small id="sub"></small></div>
+<div id="out"></div>
+<script>
+const out = document.getElementById('out');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function line(text, cls) {
+  const d = document.createElement('div');
+  if (cls) d.className = cls;
+  d.textContent = text === '' ? ' ' : text;
+  out.append(d);
+  while (out.scrollHeight > out.clientHeight && out.firstChild) out.firstChild.remove();
+  return d;
+}
+window.con = {
+  setup(title, sub, theme) {
+    document.getElementById('title').textContent = title;
+    document.getElementById('sub').textContent = sub || '';
+    document.body.className = theme || '';
+  },
+  clear() { out.innerHTML = ''; },
+  async cmd(text, delay = 35) {
+    const d = line('$ ', 'cmd');
+    for (const ch of text) { d.textContent += ch; await sleep(delay); }
+    await sleep(250);
+  },
+  async out(lines, delay = 40) {
+    for (const l of lines) {
+      const cls = /passed|PASS|MATCH|SUCCESS|Healthy|COMPLETED|Exited \(0\)|✓/.test(l) ? 'ok'
+        : /FAIL|MISMATCH|ERROR|✘/.test(l) ? 'bad' : /^#|^\s*\/\//.test(l) ? 'dim' : '';
+      line(l, cls);
+      if (delay) await sleep(delay);
+    }
+  },
+  note(text) { line(text, 'hl'); },
+};
+</script>
+</body>
+</html>

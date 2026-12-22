@@ -47,7 +47,7 @@ def load(data, name, layout):
 
 
 def main():
-    data = Path(sys.argv[1] if len(sys.argv) > 1 else "../../../app/data/ASCII")
+    data = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[3] / "app/data/ASCII")
     acct_id = int(sys.argv[2]) if len(sys.argv) > 2 else 1
     accounts = {int(a["id"]): a for a in load(data, "acctdata.txt", ACCOUNT)}
     cards = load(data, "carddata.txt", CARD)

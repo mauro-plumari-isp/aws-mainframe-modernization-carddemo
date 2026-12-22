@@ -1,0 +1,39 @@
+==> [1/6] Compiling COBOL helpers and original batch programs with GnuCOBOL...
+==> [2/6] Loading app/data/ASCII/*.txt into GnuCOBOL indexed (VSAM) files...
+LOADED ACCTFILE        : 0000050
+LOADED CUSTFILE        : 0000050
+LOADED XREFFILE        : 0000050
+LOADED TCATBALF        : 0000050
+LOADED DISCGRP         : 0000051
+LOADED TRANTYPE        : 0000007
+LOADED TRANCATG        : 0000018
+LOADED TRANFILE        : 0000000
+==> [3/6] Running POSTTRAN (CBTRN02C)...
+    CBTRN02C exit code: 4 (4 is expected when rejects > 0)
+DUMPED ACCTFILE        : 0000050
+DUMPED TCATBALF        : 0000100
+DUMPED TRANFILE        : 0000262
+==> [4/6] Running INTCALC (CBACT04C, PARM='2022-07-18')...
+DUMPED ACCTFILE        : 0000050
+==> [5/6] Running TRANREPT (CBTRN03C, date range 2020-01-01 to 2099-12-31)...
+==> [6/6] Running CREASTMT (CBSTM03A + CBSTM03B)...
+LOADED TRNXFILE        : 0000312
+==> Done! Fixtures written to /tmp/cob-out:
+   1262 /tmp/cob-out/creastmt_statements.txt
+      0 /tmp/cob-out/creastmt_stdout.txt
+     50 /tmp/cob-out/intcalc_accounts.txt
+     50 /tmp/cob-out/intcalc_interest_transactions.txt
+    302 /tmp/cob-out/intcalc_stdout.txt
+     50 /tmp/cob-out/posttran_accounts.txt
+     38 /tmp/cob-out/posttran_rejects.txt
+     54 /tmp/cob-out/posttran_stdout.txt
+    100 /tmp/cob-out/posttran_tcatbal.txt
+    262 /tmp/cob-out/posttran_transactions.txt
+    519 /tmp/cob-out/tranrept_report.txt
+    317 /tmp/cob-out/tranrept_stdout.txt
+   6632 /tmp/cob-out/creastmt_statements.html
+   9636 total
+
+real	0m1.295s
+user	0m0.963s
+sys	0m0.330s

@@ -1,0 +1,51 @@
+ Image carddemo-migrate Building 
+ Image carddemo-batch Building 
+ Image carddemo-api Building 
+ Image carddemo-frontend Building 
+ Image carddemo-migrate Built 
+ Image carddemo-batch Built 
+ Image carddemo-api Built 
+ Image carddemo-frontend Built 
+ Network carddemo_default Creating 
+ Network carddemo_default Created 
+ Container carddemo-mongo-1 Creating 
+ Container carddemo-mongo-1 Created 
+ Container carddemo-migrate-1 Creating 
+ Container carddemo-migrate-1 Created 
+ Container carddemo-batch-1 Creating 
+ Container carddemo-batch-1 Created 
+ Container carddemo-api-1 Creating 
+ Container carddemo-api-1 Created 
+ Container carddemo-frontend-1 Creating 
+ Container carddemo-frontend-1 Created 
+ Container carddemo-mongo-1 Starting 
+ Container carddemo-mongo-1 Started 
+ Container carddemo-mongo-1 Waiting 
+ Container carddemo-mongo-1 Healthy 
+ Container carddemo-migrate-1 Starting 
+ Container carddemo-migrate-1 Started 
+ Container carddemo-migrate-1 Waiting 
+ Container carddemo-migrate-1 Exited 
+ Container carddemo-batch-1 Starting 
+ Container carddemo-batch-1 Started 
+ Container carddemo-api-1 Starting 
+ Container carddemo-api-1 Started 
+ Container carddemo-api-1 Waiting 
+ Container carddemo-api-1 Healthy 
+ Container carddemo-frontend-1 Starting 
+ Container carddemo-frontend-1 Started 
+ Container carddemo-migrate-1 Waiting 
+ Container carddemo-batch-1 Waiting 
+ Container carddemo-api-1 Waiting 
+ Container carddemo-frontend-1 Waiting 
+ Container carddemo-mongo-1 Waiting 
+ Container carddemo-migrate-1 Exited 
+ Container carddemo-frontend-1 Healthy 
+ Container carddemo-api-1 Healthy 
+ Container carddemo-mongo-1 Healthy 
+ Container carddemo-batch-1 Healthy 
+SERVICE    STATUS
+api        Up 6 seconds (healthy)
+batch      Up 6 seconds (healthy)
+frontend   Up Less than a second
+mongo      Up 14 seconds (healthy)
