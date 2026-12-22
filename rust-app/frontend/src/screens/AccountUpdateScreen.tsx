@@ -196,7 +196,7 @@ export function AccountUpdateScreen() {
       currBal: formatMoneyDisplay(form.currBal.trim()),
       currCycCredit: formatMoneyDisplay(form.currCycCredit.trim()),
       currCycDebit: formatMoneyDisplay(form.currCycDebit.trim()),
-      addrZip: form.addrZip.trim(),
+      addrZip: origAccount!.addrZip,
       groupId: form.groupId.trim(),
     },
     customer: {
