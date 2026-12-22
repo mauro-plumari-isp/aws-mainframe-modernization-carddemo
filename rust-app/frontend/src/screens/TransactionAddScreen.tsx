@@ -91,9 +91,14 @@ export function TransactionAddScreen() {
     }
     setBusy(true);
     try {
-      const firstPage = await api.listTransactions({ page: 1 });
-      const lastPageNum = Math.max(1, Math.ceil(firstPage.total / Math.max(1, firstPage.pageSize)));
-      const pageData = lastPageNum > 1 ? await api.listTransactions({ page: lastPageNum }) : firstPage;
+      let page = 1;
+      let pageData = await api.listTransactions({ page });
+      while (pageData.hasNext) {
+        page += 1;
+        const next = await api.listTransactions({ page });
+        if (next.items.length === 0) break;
+        pageData = next;
+      }
       const last = pageData.items[pageData.items.length - 1];
       if (!last) {
         setErrMsg('Transaction ID NOT found...');
