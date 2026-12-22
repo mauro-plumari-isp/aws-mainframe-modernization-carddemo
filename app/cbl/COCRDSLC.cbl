@@ -73,9 +73,9 @@
            10  CARD-ACCT-ID-X                      PIC X(11).                   
            10  CARD-ACCT-ID-N REDEFINES CARD-ACCT-ID-X                          
                                                    PIC 9(11).                   
-           10  CARD-CVV-CD-X                       PIC X(03).                   
+           10  CARD-CVV-CD-X                       PIC X(04).                   
            10  CARD-CVV-CD-N REDEFINES  CARD-CVV-CD-X                           
-                                                   PIC 9(03).                   
+                                                   PIC 9(04).                   
            10  CARD-CARD-NUM-X                     PIC X(16).                   
            10  CARD-CARD-NUM-N REDEFINES  CARD-CARD-NUM-X                       
                                                    PIC 9(16).                   
@@ -146,7 +146,7 @@
            88  SEARCHED-ACCT-NOT-NUMERIC           VALUE                        
                'Account number must be a non zero 11 digit number'.             
            88  SEARCHED-CARD-NOT-NUMERIC           VALUE                        
-               'Card number if supplied must be a 16 digit number'.             
+               'Card number if supplied must be 16 digits/15 Amex'.             
                                                                                 
            88  DID-NOT-FIND-ACCT-IN-CARDXREF       VALUE                        
                'Did not find this account in cards database'.                   
@@ -340,7 +340,7 @@
                AND CDEMO-FROM-PROGRAM  EQUAL LIT-CCLISTPGM                      
                    SET INPUT-OK TO TRUE                                         
                    MOVE CDEMO-ACCT-ID       TO CC-ACCT-ID-N                     
-                   MOVE CDEMO-CARD-NUM      TO CC-CARD-NUM-N                    
+                   MOVE CDEMO-CARD-NUM-X    TO CC-CARD-NUM                      
                    PERFORM 9000-READ-DATA                                       
                       THRU 9000-READ-DATA-EXIT                                  
                    PERFORM 1000-SEND-MAP                                        
@@ -465,7 +465,7 @@
                  MOVE CC-ACCT-ID   TO ACCTSIDO OF CCRDSLAO                      
               END-IF                                                            
                                                                                 
-              IF CDEMO-CARD-NUM = 0                                             
+              IF CDEMO-CARD-NUM-X = ZEROS OR LOW-VALUES                         
                 MOVE LOW-VALUES   TO CARDSIDO OF CCRDSLAO                       
               ELSE                                                              
                 MOVE CC-CARD-NUM  TO CARDSIDO OF CCRDSLAO                       
@@ -690,7 +690,7 @@
       *    Not supplied                                                         
            IF CC-CARD-NUM   EQUAL LOW-VALUES                                    
            OR CC-CARD-NUM   EQUAL SPACES                                        
-           OR CC-CARD-NUM-N EQUAL ZEROS                                         
+           OR CC-CARD-NUM   EQUAL ZEROS                                         
               SET INPUT-ERROR           TO TRUE                                 
               SET FLG-CARDFILTER-BLANK  TO TRUE                                 
               IF WS-RETURN-MSG-OFF                                              
@@ -703,19 +703,23 @@
       *                                                                         
       *    Not numeric                                                          
       *    Not 16 characters                                                    
-           IF CC-CARD-NUM  IS NOT NUMERIC                                       
+      *    Not 15 digits with Amex prefix 34/37                                 
+           IF CC-CARD-NUM  IS NUMERIC                                           
+           OR (CC-CARD-PREFIX-AMEX                                              
+               AND CC-CARD-NUM-15   IS NUMERIC                                  
+               AND CC-CARD-NUM-16TH EQUAL SPACE)                                
+              MOVE CC-CARD-NUM   TO CDEMO-CARD-NUM-X                            
+              SET FLG-CARDFILTER-ISVALID TO TRUE                                
+           ELSE                                                                 
               SET INPUT-ERROR TO TRUE                                           
               SET FLG-CARDFILTER-NOT-OK TO TRUE                                 
               IF WS-RETURN-MSG-OFF                                              
                  MOVE                                                           
-              'CARD ID FILTER,IF SUPPLIED MUST BE A 16 DIGIT NUMBER'            
+              'CARD ID FILTER,IF SUPPLIED MUST BE 16 DIGITS/15 AMEX'            
                               TO WS-RETURN-MSG                                  
               END-IF                                                            
               MOVE ZERO       TO CDEMO-CARD-NUM                                 
               GO TO 2220-EDIT-CARD-EXIT                                         
-           ELSE                                                                 
-              MOVE CC-CARD-NUM-N TO CDEMO-CARD-NUM                              
-              SET FLG-CARDFILTER-ISVALID TO TRUE                                
            END-IF                                                               
            .                                                                    
                                                                                 

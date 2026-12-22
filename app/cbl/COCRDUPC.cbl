@@ -97,6 +97,13 @@
          05  CARD-YEAR-CHECK-N REDEFINES                                        
              CARD-YEAR-CHECK                      PIC 9(4).                     
              88 VALID-YEAR                        VALUES 1950 THRU 2099.        
+         05  CARD-CVV-CHECK-CARDNUM               PIC X(16).                    
+         05  FILLER REDEFINES CARD-CVV-CHECK-CARDNUM.                           
+           10  CARD-CVV-CHECK-CARDNUM-15.                                       
+             15  CARD-CVV-CHECK-PREFIX            PIC X(2).                     
+                 88 CARD-CVV-CHECK-AMEX-PREFIX    VALUES '34', '37'.            
+             15  FILLER                           PIC X(13).                    
+           10  CARD-CVV-CHECK-CARDNUM-16TH        PIC X(1).                     
       ******************************************************************        
       * Output edits                                                            
       ******************************************************************        
@@ -104,9 +111,9 @@
            10  CARD-ACCT-ID-X                      PIC X(11).                   
            10  CARD-ACCT-ID-N REDEFINES CARD-ACCT-ID-X                          
                                                    PIC 9(11).                   
-           10  CARD-CVV-CD-X                       PIC X(03).                   
+           10  CARD-CVV-CD-X                       PIC X(04).                   
            10  CARD-CVV-CD-N REDEFINES  CARD-CVV-CD-X                           
-                                                   PIC 9(03).                   
+                                                   PIC 9(04).                   
            10  CARD-CARD-NUM-X                     PIC X(16).                   
            10  CARD-CARD-NUM-N REDEFINES  CARD-CARD-NUM-X                       
                                                    PIC 9(16).                   
@@ -191,13 +198,17 @@
            88  SEARCHED-ACCT-NOT-NUMERIC           VALUE                        
                'Account number must be a non zero 11 digit number'.             
            88  SEARCHED-CARD-NOT-NUMERIC           VALUE                        
-               'Card number if supplied must be a 16 digit number'.             
+               'Card number if supplied must be 16 digits/15 Amex'.             
            88  CARD-STATUS-MUST-BE-YES-NO          VALUE                        
                'Card Active Status must be Y or N'.                             
            88  CARD-EXPIRY-MONTH-NOT-VALID          VALUE                       
                'Card expiry month must be between 1 and 12'.                    
            88  CARD-EXPIRY-YEAR-NOT-VALID          VALUE                        
                'Invalid card expiry year'.                                      
+           88  AMEX-CVV-MUST-BE-4-DIGITS           VALUE                        
+               'Amex card CVV must be a 4 digit number'.                        
+           88  CARD-CVV-MUST-BE-3-DIGITS           VALUE                        
+               'Card CVV must be a 3 digit number'.                             
            88  DID-NOT-FIND-ACCT-IN-CARDXREF       VALUE                        
                'Did not find this account in cards database'.                   
            88  DID-NOT-FIND-ACCTCARD-COMBO         VALUE                        
@@ -291,7 +302,7 @@
           05 CCUP-OLD-DETAILS.                                                  
              10 CCUP-OLD-ACCTID                    PIC X(11).                   
              10 CCUP-OLD-CARDID                    PIC X(16).                   
-             10 CCUP-OLD-CVV-CD                    PIC X(3).                    
+             10 CCUP-OLD-CVV-CD                    PIC X(4).                    
              10 CCUP-OLD-CARDDATA.                                              
                 20 CCUP-OLD-CRDNAME                PIC X(50).                   
                 20 CCUP-OLD-EXPIRAION-DATE.                                     
@@ -303,7 +314,7 @@
           05 CCUP-NEW-DETAILS.                                                  
              10 CCUP-NEW-ACCTID                    PIC X(11).                   
              10 CCUP-NEW-CARDID                    PIC X(16).                   
-             10 CCUP-NEW-CVV-CD                    PIC X(3).                    
+             10 CCUP-NEW-CVV-CD                    PIC X(4).                    
              10 CCUP-NEW-CARDDATA.                                              
                 20 CCUP-NEW-CRDNAME                PIC X(50).                   
                 20 CCUP-NEW-EXPIRAION-DATE.                                     
@@ -314,11 +325,11 @@
           05 CARD-UPDATE-RECORD.                                                
              10 CARD-UPDATE-NUM                   PIC X(16).                    
              10 CARD-UPDATE-ACCT-ID               PIC 9(11).                    
-             10 CARD-UPDATE-CVV-CD                PIC 9(03).                    
+             10 CARD-UPDATE-CVV-CD                PIC 9(04).                    
              10 CARD-UPDATE-EMBOSSED-NAME         PIC X(50).                    
              10 CARD-UPDATE-EXPIRAION-DATE        PIC X(10).                    
              10 CARD-UPDATE-ACTIVE-STATUS         PIC X(01).                    
-             10 FILLER                            PIC X(59).                    
+             10 FILLER                            PIC X(58).                    
                                                                                 
                                                                                 
        01  WS-COMMAREA                             PIC X(2000).                 
@@ -488,7 +499,7 @@
                    SET FLG-ACCTFILTER-ISVALID  TO TRUE                          
                    SET FLG-CARDFILTER-ISVALID  TO TRUE                          
                    MOVE CDEMO-ACCT-ID       TO CC-ACCT-ID-N                     
-                   MOVE CDEMO-CARD-NUM      TO CC-CARD-NUM-N                    
+                   MOVE CDEMO-CARD-NUM-X    TO CC-CARD-NUM                      
                    PERFORM 9000-READ-DATA                                       
                       THRU 9000-READ-DATA-EXIT                                  
                    SET CCUP-SHOW-DETAILS TO TRUE                                
@@ -585,6 +596,9 @@
                                                                                 
            INITIALIZE CCUP-NEW-DETAILS                                          
                                                                                 
+      *    CVV IS NOT ON THE SCREEN, KEEP THE STORED VALUE                      
+           MOVE CCUP-OLD-CVV-CD          TO  CCUP-NEW-CVV-CD                    
+                                                                                
       *    REPLACE * WITH LOW-VALUES                                            
            IF  ACCTSIDI OF CCRDUPAI = '*'                                       
            OR  ACCTSIDI OF CCRDUPAI = SPACES                                    
@@ -669,7 +683,7 @@
            SET FLG-ACCTFILTER-ISVALID  TO TRUE                                  
            SET FLG-CARDFILTER-ISVALID  TO TRUE                                  
            MOVE CCUP-OLD-ACCTID     TO CDEMO-ACCT-ID                            
-           MOVE CCUP-OLD-CARDID     TO CDEMO-CARD-NUM                           
+           MOVE CCUP-OLD-CARDID     TO CDEMO-CARD-NUM-X                         
            MOVE CCUP-OLD-CRDNAME    TO CARD-EMBOSSED-NAME                       
            MOVE CCUP-OLD-CRDSTCD    TO CARD-ACTIVE-STATUS                       
            MOVE CCUP-OLD-EXPDAY     TO CARD-EXPIRY-DAY                          
@@ -706,6 +720,9 @@
                                                                                 
            PERFORM 1260-EDIT-EXPIRY-YEAR                                        
               THRU 1260-EDIT-EXPIRY-YEAR-EXIT                                   
+                                                                                
+           PERFORM 1270-EDIT-CVV                                                
+              THRU 1270-EDIT-CVV-EXIT                                           
                                                                                 
            IF INPUT-ERROR                                                       
               CONTINUE                                                          
@@ -767,7 +784,7 @@
       *    Not supplied                                                         
            IF CC-CARD-NUM   EQUAL LOW-VALUES                                    
            OR CC-CARD-NUM   EQUAL SPACES                                        
-           OR CC-CARD-NUM-N EQUAL ZEROS                                         
+           OR CC-CARD-NUM   EQUAL ZEROS                                         
               SET INPUT-ERROR           TO TRUE                                 
               SET FLG-CARDFILTER-BLANK  TO TRUE                                 
               IF WS-RETURN-MSG-OFF                                              
@@ -781,21 +798,25 @@
       *                                                                         
       *    Not numeric                                                          
       *    Not 16 characters                                                    
-           IF CC-CARD-NUM  IS NOT NUMERIC                                       
+      *    Not 15 digits with Amex prefix 34/37                                 
+           IF CC-CARD-NUM  IS NUMERIC                                           
+           OR (CC-CARD-PREFIX-AMEX                                              
+               AND CC-CARD-NUM-15   IS NUMERIC                                  
+               AND CC-CARD-NUM-16TH EQUAL SPACE)                                
+              MOVE CC-CARD-NUM   TO CDEMO-CARD-NUM-X                            
+              MOVE CC-CARD-NUM   TO CCUP-NEW-CARDID                             
+              SET FLG-CARDFILTER-ISVALID TO TRUE                                
+           ELSE                                                                 
               SET INPUT-ERROR TO TRUE                                           
               SET FLG-CARDFILTER-NOT-OK TO TRUE                                 
               IF WS-RETURN-MSG-OFF                                              
                  MOVE                                                           
-              'CARD ID FILTER,IF SUPPLIED MUST BE A 16 DIGIT NUMBER'            
+              'CARD ID FILTER,IF SUPPLIED MUST BE 16 DIGITS/15 AMEX'            
                                  TO WS-RETURN-MSG                               
               END-IF                                                            
               MOVE ZERO          TO CDEMO-CARD-NUM                              
               MOVE LOW-VALUES    TO CCUP-NEW-CARDID                             
               GO TO 1220-EDIT-CARD-EXIT                                         
-           ELSE                                                                 
-              MOVE CC-CARD-NUM-N TO CDEMO-CARD-NUM                              
-              MOVE CC-CARD-NUM   TO CCUP-NEW-CARDID                             
-              SET FLG-CARDFILTER-ISVALID TO TRUE                                
            END-IF                                                               
            .                                                                    
                                                                                 
@@ -945,6 +966,37 @@
        1260-EDIT-EXPIRY-YEAR-EXIT.                                              
            EXIT                                                                 
            .                                                                    
+                                                                                
+       1270-EDIT-CVV.                                                           
+      *    Amex (15 digits, prefix 34/37) : 4 digit CVV                         
+      *    Other cards                    : 3 digit CVV (stored 0nnn)           
+           MOVE CCUP-OLD-CARDID           TO CARD-CVV-CHECK-CARDNUM             
+                                                                                
+           IF  CARD-CVV-CHECK-AMEX-PREFIX                                       
+           AND CARD-CVV-CHECK-CARDNUM-15   IS NUMERIC                           
+           AND CARD-CVV-CHECK-CARDNUM-16TH EQUAL SPACE                          
+               IF CCUP-NEW-CVV-CD IS NOT NUMERIC                                
+                  SET INPUT-ERROR             TO TRUE                           
+                  IF WS-RETURN-MSG-OFF                                          
+                     SET AMEX-CVV-MUST-BE-4-DIGITS TO TRUE                      
+                  END-IF                                                        
+               END-IF                                                           
+           ELSE                                                                 
+               IF  CCUP-NEW-CVV-CD IS NUMERIC                                   
+               AND CCUP-NEW-CVV-CD(1:1) EQUAL '0'                               
+                   CONTINUE                                                     
+               ELSE                                                             
+                  SET INPUT-ERROR             TO TRUE                           
+                  IF WS-RETURN-MSG-OFF                                          
+                     SET CARD-CVV-MUST-BE-3-DIGITS TO TRUE                      
+                  END-IF                                                        
+               END-IF                                                           
+           END-IF                                                               
+           .                                                                    
+                                                                                
+       1270-EDIT-CVV-EXIT.                                                      
+           EXIT                                                                 
+           .                                                                    
        2000-DECIDE-ACTION.                                                      
            EVALUATE TRUE                                                        
       ******************************************************************        
@@ -1090,7 +1142,7 @@
                  MOVE CC-ACCT-ID          TO ACCTSIDO OF CCRDUPAO               
               END-IF                                                            
                                                                                 
-              IF CC-CARD-NUM-N = 0                                              
+              IF CC-CARD-NUM = ZEROS OR LOW-VALUES                              
                 MOVE LOW-VALUES           TO CARDSIDO OF CCRDUPAO               
               ELSE                                                              
                 MOVE CC-CARD-NUM          TO CARDSIDO OF CCRDUPAO               

@@ -99,9 +99,9 @@
            10  CARD-ACCT-ID-X                      PIC X(11).                   
            10  CARD-ACCT-ID-N REDEFINES CARD-ACCT-ID-X                          
                                                    PIC 9(11).                   
-           10  CARD-CVV-CD-X                       PIC X(03).                   
+           10  CARD-CVV-CD-X                       PIC X(04).                   
            10  CARD-CVV-CD-N REDEFINES  CARD-CVV-CD-X                           
-                                                   PIC 9(03).                   
+                                                   PIC 9(04).                   
            10  FLG-PROTECT-SELECT-ROWS             PIC X(1).                    
            88  FLG-PROTECT-SELECT-ROWS-NO          VALUE '0'.                   
            88  FLG-PROTECT-SELECT-ROWS-YES         VALUE '1'.                   
@@ -531,7 +531,7 @@
                    MOVE WS-ROW-ACCTNO (I-SELECTED)                              
                                           TO CDEMO-ACCT-ID                      
                    MOVE WS-ROW-CARD-NUM (I-SELECTED)                            
-                                          TO CDEMO-CARD-NUM                     
+                                          TO CDEMO-CARD-NUM-X                   
                                                                                 
       *            CALL CARD DETAIL PROGRAM                                     
       *                                                                         
@@ -559,7 +559,7 @@
                    MOVE WS-ROW-ACCTNO (I-SELECTED)                              
                                           TO CDEMO-ACCT-ID                      
                    MOVE WS-ROW-CARD-NUM (I-SELECTED)                            
-                                          TO CDEMO-CARD-NUM                     
+                                          TO CDEMO-CARD-NUM-X                   
                                                                                 
       *            CALL CARD UPDATE PROGRAM                                     
       *                                                                         
@@ -858,10 +858,10 @@
                   WHEN FLG-CARDFILTER-NOT-OK                                    
                      MOVE CC-CARD-NUM  TO CARDSIDO OF CCRDLIAO                  
                      MOVE DFHBMFSE     TO CARDSIDA OF CCRDLIAI                  
-                  WHEN CDEMO-CARD-NUM = 0                                       
+                  WHEN CDEMO-CARD-NUM-X = ZEROS OR LOW-VALUES                   
                      MOVE LOW-VALUES   TO CARDSIDO OF CCRDLIAO                  
                   WHEN OTHER                                                    
-                    MOVE CDEMO-CARD-NUM                                         
+                    MOVE CDEMO-CARD-NUM-X                                       
                                        TO CARDSIDO OF CCRDLIAO                  
                     MOVE DFHBMFSE      TO CARDSIDA OF CCRDLIAI                  
               END-EVALUATE                                                      
@@ -1041,7 +1041,7 @@
       *    Not supplied                                                         
            IF CC-CARD-NUM   EQUAL LOW-VALUES                                    
            OR CC-CARD-NUM   EQUAL SPACES                                        
-           OR CC-CARD-NUM-N EQUAL ZEROS                                         
+           OR CC-CARD-NUM   EQUAL ZEROS                                         
               SET FLG-CARDFILTER-BLANK  TO TRUE                                 
               MOVE ZEROES       TO CDEMO-CARD-NUM                               
               GO TO  2220-EDIT-CARD-EXIT                                        
@@ -1049,20 +1049,24 @@
       *                                                                         
       *    Not numeric                                                          
       *    Not 16 characters                                                    
-           IF CC-CARD-NUM  IS NOT NUMERIC                                       
+      *    Not 15 digits with Amex prefix 34/37                                 
+           IF CC-CARD-NUM  IS NUMERIC                                           
+           OR (CC-CARD-PREFIX-AMEX                                              
+               AND CC-CARD-NUM-15   IS NUMERIC                                  
+               AND CC-CARD-NUM-16TH EQUAL SPACE)                                
+              MOVE CC-CARD-NUM   TO CDEMO-CARD-NUM-X                            
+              SET FLG-CARDFILTER-ISVALID TO TRUE                                
+           ELSE                                                                 
               SET INPUT-ERROR TO TRUE                                           
               SET FLG-CARDFILTER-NOT-OK TO TRUE                                 
               SET FLG-PROTECT-SELECT-ROWS-YES TO TRUE                           
               IF WS-ERROR-MSG-OFF                                               
                  MOVE                                                           
-              'CARD ID FILTER,IF SUPPLIED MUST BE A 16 DIGIT NUMBER'            
+              'CARD ID FILTER,IF SUPPLIED MUST BE 16 DIGITS/15 AMEX'            
                               TO WS-ERROR-MSG                                   
               END-IF                                                            
               MOVE ZERO       TO CDEMO-CARD-NUM                                 
               GO TO 2220-EDIT-CARD-EXIT                                         
-           ELSE                                                                 
-              MOVE CC-CARD-NUM-N TO CDEMO-CARD-NUM                              
-              SET FLG-CARDFILTER-ISVALID TO TRUE                                
            END-IF                                                               
            .                                                                    
                                                                                 
@@ -1394,7 +1398,7 @@
            END-IF                                                               
                                                                                 
            IF FLG-CARDFILTER-ISVALID                                            
-              IF  CARD-NUM = CC-CARD-NUM-N                                      
+              IF  CARD-NUM = CC-CARD-NUM                                        
                   CONTINUE                                                      
               ELSE                                                              
                   SET WS-EXCLUDE-THIS-RECORD TO TRUE                            

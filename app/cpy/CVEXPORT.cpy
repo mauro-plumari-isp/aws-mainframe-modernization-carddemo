@@ -93,7 +93,7 @@
            05  EXPORT-CARD-DATA REDEFINES EXPORT-RECORD-DATA.
                10  EXP-CARD-NUM                    PIC X(16).
                10  EXP-CARD-ACCT-ID                PIC 9(11) COMP.
-               10  EXP-CARD-CVV-CD                 PIC 9(03) COMP.
+               10  EXP-CARD-CVV-CD                 PIC 9(04) COMP.
                10  EXP-CARD-EMBOSSED-NAME          PIC X(50).
                10  EXP-CARD-EXPIRAION-DATE         PIC X(10).
                10  EXP-CARD-ACTIVE-STATUS          PIC X(01).

@@ -37,6 +37,13 @@
 004600       10 CC-CARD-NUM                       PIC X(16)             00460005
 004700                                            VALUE SPACES.         00470005
              10 CC-CARD-NUM-N REDEFINES CC-CARD-NUM PIC 9(16).
+      *      Amex: 15 digits, prefix 34/37, left aligned
+             10 CC-CARD-NUM-PARTS REDEFINES CC-CARD-NUM.
+                15 CC-CARD-NUM-15.
+                   20 CC-CARD-NUM-PREFIX         PIC X(02).
+                      88 CC-CARD-PREFIX-AMEX     VALUES '34', '37'.
+                   20 FILLER                     PIC X(13).
+                15 CC-CARD-NUM-16TH              PIC X(01).
 004800       10 CC-CUST-ID                        PIC X(09)             00480005
 004900                                            VALUE SPACES.         00490005
 004800       10 CC-CUST-ID-N REDEFINES CC-CUST-ID PIC 9(9).             00480005
