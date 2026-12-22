@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CardDemo – original CICS/BMS (3270 rendering)</title>
+<style>
+  html, body { margin: 0; background: #000; height: 100%; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: "IBM Plex Mono", "DejaVu Sans Mono", monospace; }
+  #banner { color: #8a8a8a; font-size: 13px; margin-bottom: 6px; letter-spacing: .5px; }
+  #screen { position: relative; width: calc(80 * var(--cw)); height: calc(24 * var(--ch)); --cw: 11.2px; --ch: 24px; font-size: 18.5px; line-height: var(--ch); border: 2px solid #1d3d1d; padding: 8px; background: #000; box-shadow: 0 0 24px #0a3a0a inset; }
+  .f { position: absolute; white-space: pre; height: var(--ch); }
+  .BLUE { color: #5c8cff; } .RED { color: #ff4d4d; } .PINK { color: #ff6ad5; } .GREEN { color: #3cff4f; }
+  .TURQUOISE { color: #39e6e6; } .YELLOW { color: #ffff55; } .NEUTRAL, .DEFAULT { color: #e8e8e8; }
+  .BRT { font-weight: bold; filter: brightness(1.25); }
+  .DRK { color: transparent !important; }
+  .UNDERLINE, .UNPROT { text-decoration: underline; text-decoration-color: currentColor; text-underline-offset: 3px; }
+  .cursor { animation: blink 1s steps(1) infinite; background: #3cff4f; color: #000; }
+  @keyframes blink { 50% { background: transparent; color: inherit; } }
+  #oia { width: calc(80 * var(--cw)); margin-top: 4px; padding: 2px 8px; color: #3cff4f; border-top: 1px solid #1d3d1d; font-size: 14px; display: flex; justify-content: space-between; }
+  #keys { color: #888; font-size: 13px; margin-top: 4px; min-height: 18px; }
+</style>
+</head>
+<body>
+<div id="banner">ORIGINAL · CICS transaction rendered from BMS mapset (app/bms) · VSAM sample data</div>
+<div id="screen" data-testid="screen"></div>
+<div id="oia"><span>4B&nbsp;&nbsp;&nbsp;A</span><span id="oia-status"></span><span id="oia-pos">001/001</span></div>
+<div id="keys"></div>
+<script>
+const COLS = 80;
+const state = { maps: null, map: null, values: {}, cursorField: null, cursorPos: 0 };
+
+async function load() {
+  if (!state.maps) state.maps = await (await fetch('bms-maps.json')).json();
+}
+
+function fit(text, len) {
+  text = text == null ? '' : String(text);
+  return text.length > len ? text.slice(0, len) : text;
+}
+
+function render() {
+  const screen = document.getElementById('screen');
+  screen.innerHTML = '';
+  for (const f of state.map.fields) {
+    if (!f.length) continue;
+    const el = document.createElement('div');
+    const unprot = f.attrb.includes('UNPROT');
+    const value = f.name && f.name in state.values ? state.values[f.name] : f.initial;
+    let text = fit(value, f.length);
+    if (unprot) text = text.padEnd(f.length, ' ');
+    el.className = ['f', f.color, f.hilight, ...f.attrb].join(' ');
+    el.style.left = `calc(8px + ${(f.col - 1)} * var(--cw))`;
+    el.style.top = `calc(8px + ${(f.row - 1)} * var(--ch))`;
+    if (f.name) el.dataset.field = f.name;
+    if (f.name && f.name === state.cursorField) {
+      const pos = Math.min(state.cursorPos, f.length - 1);
+      el.innerHTML = '';
+      el.append(document.createTextNode(text.slice(0, pos)));
+      const c = document.createElement('span');
+      c.className = 'cursor';
+      c.textContent = text[pos] || ' ';
+      el.append(c, document.createTextNode(text.slice(pos + 1)));
+      document.getElementById('oia-pos').textContent =
+        String(f.row).padStart(3, '0') + '/' + String(f.col + pos).padStart(3, '0');
+    } else {
+      el.textContent = text;
+    }
+    screen.append(el);
+  }
+}
+
+function now() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return { CURDATE: `${p(d.getMonth() + 1)}/${p(d.getDate())}/${p(d.getFullYear() % 100)}`,
+           CURTIME: `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}` };
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+window.cics = {
+  /** SEND MAP: show mapset with field values (field name -> text). */
+  async show(mapset, values = {}, opts = {}) {
+    await load();
+    state.map = state.maps[mapset];
+    state.values = { TITLE01: '      AWS Mainframe Modernization', TITLE02: '              CardDemo',
+                     APPLID: 'CARDDEMO', SYSID: 'CICS', ...now(), ...values };
+    const ic = state.map.fields.find(f => f.attrb.includes('IC'));
+    state.cursorField = opts.cursor || (ic && ic.name);
+    state.cursorPos = 0;
+    document.getElementById('oia-status').textContent = '';
+    document.getElementById('keys').textContent = opts.keys || '';
+    render();
+  },
+  /** Operator types into an unprotected field. */
+  async type(field, text, delay = 90) {
+    state.cursorField = field;
+    state.cursorPos = 0;
+    const f = state.map.fields.find(x => x.name === field);
+    state.values[field] = '';
+    render();
+    for (const ch of String(text)) {
+      state.values[field] += ch;
+      state.cursorPos = Math.min(state.values[field].length, f.length - 1);
+      render();
+      await sleep(delay);
+    }
+  },
+  /** AID key: shows X SYSTEM (input inhibited) for a moment, as a 3270 does. */
+  async key(name, ms = 500) {
+    document.getElementById('oia-status').textContent = `X SYSTEM   ${name}`;
+    await sleep(ms);
+    document.getElementById('oia-status').textContent = '';
+  },
+  set(values) {
+    Object.assign(state.values, values);
+    render();
+  },
+  fields(mapset) {
+    return state.maps[mapset].fields.filter(f => f.name).map(f => f.name);
+  },
+};
+window.cicsReady = load().then(() => { if (location.hash.length > 1) window.cics.show(location.hash.slice(1)); });
+</script>
+</body>
+</html>
