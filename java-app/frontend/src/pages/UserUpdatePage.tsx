@@ -158,7 +158,10 @@ export const UserUpdatePage: React.FC = () => {
               data-testid="user-userId"
               maxLength={8}
               value={userId}
-              onChange={(e) => setUserId(e.target.value.toUpperCase())}
+              onChange={(e) => {
+                setUserId(e.target.value.toUpperCase());
+                setLoaded(null);
+              }}
               autoFocus
             />
           </div>

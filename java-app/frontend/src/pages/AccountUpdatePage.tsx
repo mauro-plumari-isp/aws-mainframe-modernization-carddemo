@@ -233,7 +233,12 @@ export const AccountUpdatePage: React.FC = () => {
               type="text"
               maxLength={11}
               value={acctId}
-              onChange={(e) => setAcctId(e.target.value)}
+              onChange={(e) => {
+                setAcctId(e.target.value);
+                setLoaded(null);
+                setForm(null);
+                setValidated(false);
+              }}
               placeholder="00000000001"
               autoFocus
             />

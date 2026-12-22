@@ -193,7 +193,11 @@ export const CardUpdatePage: React.FC = () => {
               data-testid="card-acctId"
               maxLength={11}
               value={acctId}
-              onChange={(e) => setAcctId(e.target.value)}
+              onChange={(e) => {
+                setAcctId(e.target.value);
+                setLoaded(null);
+                setValidated(false);
+              }}
             />
           </div>
           <div className={fieldCls('cardNum')} style={{ minWidth: 240 }}>
@@ -203,7 +207,11 @@ export const CardUpdatePage: React.FC = () => {
               data-testid="card-cardNum"
               maxLength={16}
               value={cardNum}
-              onChange={(e) => setCardNum(e.target.value)}
+              onChange={(e) => {
+                setCardNum(e.target.value);
+                setLoaded(null);
+                setValidated(false);
+              }}
               autoFocus
             />
           </div>
