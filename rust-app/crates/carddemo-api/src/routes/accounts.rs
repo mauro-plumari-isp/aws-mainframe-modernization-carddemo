@@ -202,6 +202,16 @@ pub async fn update_account(
     req.customer.pri_card_holder_ind = req.customer.pri_card_holder_ind.trim().to_uppercase();
     req.customer.addr_state_cd = req.customer.addr_state_cd.trim().to_uppercase();
     req.customer.addr_country_cd = req.customer.addr_country_cd.trim().to_uppercase();
+    // NUMVAL-C into PIC S9(10)V99 drops digits past the cents.
+    for m in [
+        &mut req.account.curr_bal,
+        &mut req.account.credit_limit,
+        &mut req.account.cash_credit_limit,
+        &mut req.account.curr_cyc_credit,
+        &mut req.account.curr_cyc_debit,
+    ] {
+        *m = m.truncated();
+    }
 
     // COACTUPC 1205-COMPARE-OLD-NEW: reject if nothing changed.
     if req.account == existing_account && req.customer == existing_customer {
