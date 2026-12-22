@@ -14,7 +14,7 @@ public class TransactionIdGenerator {
     }
 
     public synchronized String next() {
-        long last = transactions.findTopByOrderByTranIdDesc()
+        long last = transactions.findFirstByTranIdRegexOrderByTranIdDesc("^[0-9]{16}$")
                 .map(t -> Long.parseLong(t.getTranId().trim()))
                 .orElse(0L);
         return String.format("%016d", last + 1);

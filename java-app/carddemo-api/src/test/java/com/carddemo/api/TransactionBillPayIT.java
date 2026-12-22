@@ -4,11 +4,18 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.startsWith;
 
+import com.carddemo.domain.model.Transaction;
+import com.carddemo.domain.repository.TransactionRepository;
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 class TransactionBillPayIT extends AbstractApiIT {
+
+    @Autowired
+    private TransactionRepository transactions;
 
     private static Map<String, String> tran() {
         Map<String, String> t = new HashMap<>();
@@ -38,6 +45,14 @@ class TransactionBillPayIT extends AbstractApiIT {
         asUser().get("/api/transactions/2").then().statusCode(200)
                 .body("amount", equalTo(-12.5f)).body("description", equalTo("Coffee"));
         asUser().get("/api/transactions").then().statusCode(200).body("content", hasSize(2));
+    }
+
+    @Test
+    void nextTranIdIgnoresInterestTranIds() {
+        transactions.save(Transaction.builder().tranId("2022-07-18000050").typeCd("01").catCd(5)
+                .description("Int. for a/c 00000000050").amount(new BigDecimal("18.77")).build());
+        asUser().body(tran()).post("/api/transactions").then().statusCode(201)
+                .body("tranId", equalTo("0000000000000001"));
     }
 
     @Test

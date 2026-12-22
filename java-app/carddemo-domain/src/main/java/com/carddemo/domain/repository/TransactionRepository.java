@@ -11,6 +11,8 @@ import org.springframework.data.mongodb.repository.MongoRepository;
 public interface TransactionRepository extends MongoRepository<Transaction, String> {
     Optional<Transaction> findTopByOrderByTranIdDesc();
 
+    Optional<Transaction> findFirstByTranIdRegexOrderByTranIdDesc(String regex);
+
     Page<Transaction> findByTranIdGreaterThanEqual(String tranId, Pageable pageable);
 
     List<Transaction> findByCardNumOrderByTranId(String cardNum);
