@@ -3,7 +3,10 @@
 use anyhow::Result;
 use carddemo_core::{db::Db, models::Transaction};
 use futures::TryStreamExt;
-use mongodb::{bson::doc, options::ReplaceOptions};
+use mongodb::{
+    bson::{doc, to_document},
+    options::ReplaceOptions,
+};
 use serde_json::Value;
 use std::fmt::Write;
 
@@ -12,8 +15,7 @@ use crate::jobs::JobOutcome;
 /// `COMBTRAN` — Merge `system_transactions` (produced by `INTCALC`) into `transactions`.
 ///
 /// Mirrors `app/jcl/COMBTRAN.jcl` (STEP05 SORT + STEP10 IDCAMS REPRO into `TRANSACT.VSAM.KSDS`):
-/// - If `transactions` is empty and `transaction_backups` has records (i.e. `TRANBKP` cleared it),
-///   restores backed-up transactions first.
+/// - Restores backed-up transactions missing from `transactions` (i.e. `TRANBKP` cleared it).
 /// - Upserts all `system_transactions` sorted by `tranId` into `transactions`.
 /// - Clears `system_transactions` staging collection after merge.
 pub async fn run_combtran(db: &Db, _params: &Value) -> Result<JobOutcome> {
@@ -21,31 +23,36 @@ pub async fn run_combtran(db: &Db, _params: &Value) -> Result<JobOutcome> {
     writeln!(log, "START OF EXECUTION OF JOB COMBTRAN")?;
 
     let upsert = ReplaceOptions::builder().upsert(true).build();
-    let existing_count = db.transactions().count_documents(doc! {}).await?;
     let mut restored_count = 0usize;
 
-    if existing_count == 0 {
-        let backups: Vec<Transaction> = db
-            .transaction_backups()
-            .find(doc! {})
-            .sort(doc! { "tranId": 1 })
-            .await?
-            .try_collect()
+    // Restore backed-up transactions missing from the ledger (TRANBKP with clearTransactions),
+    // without overwriting transactions written since.
+    let backups: Vec<Transaction> = db
+        .transaction_backups()
+        .find(doc! {})
+        .sort(doc! { "tranId": 1 })
+        .await?
+        .try_collect()
+        .await?;
+    for tx in &backups {
+        let res = db
+            .transactions()
+            .update_one(
+                doc! { "tranId": &tx.tran_id },
+                doc! { "$setOnInsert": to_document(tx)? },
+            )
+            .upsert(true)
             .await?;
-        for tx in &backups {
-            db.transactions()
-                .replace_one(doc! { "tranId": &tx.tran_id }, tx)
-                .with_options(upsert.clone())
-                .await?;
+        if res.upserted_id.is_some() {
             restored_count += 1;
         }
-        if restored_count > 0 {
-            writeln!(
-                log,
-                "RESTORED {:09} TRANSACTIONS FROM TRANSACTION_BACKUPS",
-                restored_count
-            )?;
-        }
+    }
+    if restored_count > 0 {
+        writeln!(
+            log,
+            "RESTORED {:09} TRANSACTIONS FROM TRANSACTION_BACKUPS",
+            restored_count
+        )?;
     }
 
     let sys_txns: Vec<Transaction> = db
