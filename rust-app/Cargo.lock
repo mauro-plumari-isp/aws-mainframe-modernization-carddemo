@@ -427,8 +427,21 @@ name = "carddemo-batch"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64",
  "carddemo-core",
+ "carddemo-migrate",
+ "chrono",
+ "clap",
+ "futures",
+ "mongodb",
+ "rust_decimal",
+ "rust_decimal_macros",
+ "serde",
+ "serde_json",
  "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
 ]
 
 [[package]]

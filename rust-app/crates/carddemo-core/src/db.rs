@@ -13,6 +13,8 @@ pub mod names {
     pub const CARD_XREF: &str = "card_xref";
     pub const CUSTOMERS: &str = "customers";
     pub const TRANSACTIONS: &str = "transactions";
+    pub const SYSTEM_TRANSACTIONS: &str = "system_transactions";
+    pub const TRANSACTION_BACKUPS: &str = "transaction_backups";
     pub const DAILY_TRANSACTIONS: &str = "daily_transactions";
     pub const DAILY_REJECTS: &str = "daily_rejects";
     pub const TRAN_CAT_BALANCES: &str = "tran_cat_balances";
@@ -62,6 +64,12 @@ impl Db {
     }
     pub fn transactions(&self) -> Collection<Transaction> {
         self.db.collection(names::TRANSACTIONS)
+    }
+    pub fn system_transactions(&self) -> Collection<Transaction> {
+        self.db.collection(names::SYSTEM_TRANSACTIONS)
+    }
+    pub fn transaction_backups(&self) -> Collection<Transaction> {
+        self.db.collection(names::TRANSACTION_BACKUPS)
     }
     pub fn daily_transactions(&self) -> Collection<Transaction> {
         self.db.collection(names::DAILY_TRANSACTIONS)
@@ -146,6 +154,18 @@ pub fn index_specs() -> Vec<(&'static str, Document, bool, &'static str)> {
             doc! { "cardNum": 1, "tranId": 1 },
             false,
             "TRANSACT_CARDNUM",
+        ),
+        (
+            SYSTEM_TRANSACTIONS,
+            doc! { "tranId": 1 },
+            false,
+            "SYSTRAN_TRANID",
+        ),
+        (
+            TRANSACTION_BACKUPS,
+            doc! { "tranId": 1 },
+            false,
+            "TRANBKP_TRANID",
         ),
         (
             DAILY_TRANSACTIONS,
