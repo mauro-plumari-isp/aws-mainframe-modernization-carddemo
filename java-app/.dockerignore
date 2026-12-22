@@ -1,0 +1,5 @@
+**/target
+frontend
+e2e
+docs
+**/node_modules

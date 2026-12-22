@@ -1,0 +1,87 @@
+name: carddemo
+
+x-java-build: &java-build
+  context: .
+  dockerfile: Dockerfile
+  args:
+    MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
+
+services:
+  mongo:
+    image: mongo:7.0
+    ports:
+      - "27017:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Replaces the VSAM define/REPRO jobs (ACCTFILE, CARDFILE, CUSTFILE, XREFFILE, TCATBALF, DUSRSECJ ...).
+  migrate:
+    build:
+      <<: *java-build
+      args:
+        MODULE: carddemo-migrate
+        MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/carddemo
+      CARDDEMO_DATA_DIR: /data/ASCII
+    volumes:
+      - ../app/data/ASCII:/data/ASCII:ro
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: "no"
+
+  batch:
+    build:
+      <<: *java-build
+      args:
+        MODULE: carddemo-batch
+        MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/carddemo
+      SERVER_PORT: "8081"
+    ports:
+      - "8081:8081"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8081 || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  api:
+    build:
+      <<: *java-build
+      args:
+        MODULE: carddemo-api
+        MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/carddemo
+      CARDDEMO_BATCH_URL: http://batch:8081
+      JWT_SECRET: ${JWT_SECRET:-carddemo-compose-secret-change-me-0123456789abcdef}
+    ports:
+      - "8080:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      batch:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8080 || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      api:
+        condition: service_healthy
