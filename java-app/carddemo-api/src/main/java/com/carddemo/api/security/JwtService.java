@@ -21,7 +21,9 @@ public class JwtService {
 
     public JwtService(CardDemoProperties properties) {
         this.props = properties.jwt();
-        this.key = Keys.hmacShaKeyFor(props.secret().getBytes(StandardCharsets.UTF_8));
+        this.key = props.secret() == null || props.secret().isBlank()
+                ? Jwts.SIG.HS256.key().build()
+                : Keys.hmacShaKeyFor(props.secret().getBytes(StandardCharsets.UTF_8));
     }
 
     public String issue(User user) {
