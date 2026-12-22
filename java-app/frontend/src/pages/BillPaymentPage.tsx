@@ -33,6 +33,7 @@ export const BillPaymentPage: React.FC = () => {
 
     // First step: lookup balance if not loaded for this acctId
     if (!billInfo || Number(billInfo.acctId) !== Number(acctId.trim())) {
+      setConfirm('');
       setLoading(true);
       try {
         const res = await api.getBillPayment(acctId.trim());
@@ -113,7 +114,11 @@ export const BillPaymentPage: React.FC = () => {
               data-testid="bill-acctId"
               maxLength={11}
               value={acctId}
-              onChange={(e) => setAcctId(e.target.value)}
+              onChange={(e) => {
+                setAcctId(e.target.value);
+                setConfirm('');
+                setBillInfo(null);
+              }}
               placeholder="00000000001"
               autoFocus
             />
