@@ -335,7 +335,14 @@ pub async fn run_cbexport(db: &Db, params: &Value) -> Result<JobOutcome> {
     }
 
     if let Some(path) = params.get("outputPath").and_then(|v| v.as_str()) {
-        fs::write(path, &raw)
+        let file = batch_file(path)?;
+        if fs::symlink_metadata(&file).is_ok_and(|m| !m.is_file()) {
+            bail!("CBEXPORT outputPath '{path}' is not a regular file");
+        }
+        if let Some(dir) = file.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        fs::write(&file, &raw)
             .with_context(|| format!("failed to write CBEXPORT outputPath '{path}'"))?;
         writeln!(log, "CBEXPORT: Wrote {} bytes to {path}", raw.len())?;
     }
@@ -496,9 +503,28 @@ pub async fn run_cbimport(db: &Db, params: &Value) -> Result<JobOutcome> {
     Ok(JobOutcome::with_rc(rc, log, artifacts))
 }
 
+const MAX_IMPORT_BYTES: u64 = 64 * 1024 * 1024;
+
+/// `outputPath` / `inputPath` are relative to `CARDDEMO_BATCH_DIR` (default `batch-files`).
+fn batch_file(path: &str) -> Result<std::path::PathBuf> {
+    use std::path::{Component, Path};
+    let rel = Path::new(path);
+    if path.is_empty() || !rel.components().all(|c| matches!(c, Component::Normal(_))) {
+        bail!("path '{path}' must be relative to the batch file directory, without '..'");
+    }
+    let base = std::env::var("CARDDEMO_BATCH_DIR").unwrap_or_else(|_| "batch-files".into());
+    Ok(Path::new(&base).join(rel))
+}
+
 async fn load_import_bytes(db: &Db, params: &Value) -> Result<Vec<u8>> {
     if let Some(path) = params.get("inputPath").and_then(|v| v.as_str()) {
-        return fs::read(path)
+        let file = batch_file(path)?;
+        let meta = fs::symlink_metadata(&file)
+            .with_context(|| format!("failed to read CBIMPORT inputPath '{path}'"))?;
+        if !meta.is_file() || meta.len() > MAX_IMPORT_BYTES {
+            bail!("CBIMPORT inputPath '{path}' must be a regular file of at most {MAX_IMPORT_BYTES} bytes");
+        }
+        return fs::read(&file)
             .with_context(|| format!("failed to read CBIMPORT inputPath '{path}'"));
     }
     if let Some(job_id) = params.get("sourceJobId").and_then(|v| v.as_str()) {
