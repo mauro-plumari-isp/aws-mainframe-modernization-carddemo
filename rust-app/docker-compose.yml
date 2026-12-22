@@ -15,7 +15,8 @@ x-rust: &rust
 services:
   mongo:
     image: ${BASE_REGISTRY:-public.ecr.aws/docker/library}/mongo:7
-    ports: ["27017:27017"]
+    # Bound to loopback only: MongoDB runs without authentication in this dev stack.
+    ports: ["127.0.0.1:27017:27017"]
     volumes: [mongo-data:/data/db]
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
