@@ -77,3 +77,12 @@ fn parses_users_from_jcl() {
     assert_eq!(users[5].password, "PASSWORD");
     assert_eq!(users[5].user_type, "U");
 }
+
+#[test]
+fn truncated_record_is_rejected() {
+    let line = data("carddata.txt");
+    let first = line.lines().next().unwrap().trim_end_matches('\r');
+    assert!(carddemo_migrate::parse_card(first).is_ok());
+    let err = carddemo_migrate::parse_card(&first[..60]).unwrap_err();
+    assert!(err.to_string().contains("record too short"), "{err}");
+}
