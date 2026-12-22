@@ -37,7 +37,7 @@ test('account → card → transaction flow (COACTVW, COCRDLI, COCRDUP, COTRN02,
   await page.getByTestId('CRDNAME').fill('BAD NAME 1');
   await page.getByTestId('CRDNAME').press('Enter');
   await expect(page.getByTestId('ERRMSG')).toContainText(/alphabets and spaces/i);
-  await page.getByTestId('CRDNAME').fill('UI E2E HOLDER');
+  await page.getByTestId('CRDNAME').fill('UI ETOE HOLDER');
   await page.getByTestId('CRDNAME').press('Enter');
   const save = page.getByTestId('PF5');
   if (await save.isVisible()) await save.click();

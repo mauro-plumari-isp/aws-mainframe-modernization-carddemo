@@ -80,12 +80,12 @@ test.describe('COCRDLIC / COCRDSLC / COCRDUPC cards', () => {
 
     const res = await request.put(`/api/cards/${card.cardNum}`, {
       headers: bearer(token),
-      data: { acctId: view.acctId, embossedName: 'E2E TEST HOLDER', activeStatus: 'Y', expirationDate: '2030-12-31' },
+      data: { acctId: view.acctId, embossedName: 'ETOE TEST HOLDER', activeStatus: 'Y', expirationDate: '2030-12-31' },
     });
     expect(res.status(), await res.text()).toBe(200);
     const body = await res.json();
     expect(body.message).toBe('Changes committed to database');
-    expect(body.card.embossedName).toBe('E2E TEST HOLDER');
+    expect(body.card.embossedName).toBe('ETOE TEST HOLDER');
 
     const bad = await request.put(`/api/cards/${card.cardNum}`, {
       headers: bearer(token),
