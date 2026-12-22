@@ -1,0 +1,13 @@
+{
+  "name": "carddemo-e2e",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.48.2",
+    "@types/node": "20.17.6",
+    "typescript": "5.6.3"
+  }
+}

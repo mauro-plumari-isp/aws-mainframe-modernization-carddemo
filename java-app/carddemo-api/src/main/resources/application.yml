@@ -1,0 +1,24 @@
+server:
+  port: ${SERVER_PORT:8080}
+spring:
+  application:
+    name: carddemo-api
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/carddemo}
+      auto-index-creation: true
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    default-property-inclusion: non_null
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+carddemo:
+  jwt:
+    secret: ${JWT_SECRET:}
+    expiration: ${JWT_EXPIRATION:PT8H}
+  batch:
+    url: ${CARDDEMO_BATCH_URL:http://localhost:8081}
