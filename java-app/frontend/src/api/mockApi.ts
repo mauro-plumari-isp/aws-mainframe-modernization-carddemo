@@ -520,12 +520,8 @@ export async function mockRequest<T>(
     }
     const nextNum = mockTransactions.length + 1;
     const tranId = `0000000000000${String(nextNum).padStart(3, '0')}`;
-    let cardNum = req.cardNum?.trim() ?? '';
-    if (cardNum) {
-      if (!mockCards.some((c) => c.cardNum === cardNum)) {
-        throw new ApiClientError(404, 'Card Number NOT found...', 'cardNum');
-      }
-    } else if (req.acctId?.trim()) {
+    let cardNum = '';
+    if (req.acctId?.trim()) {
       const rawAcct = req.acctId.trim();
       const paddedAcct = /^\d+$/.test(rawAcct) ? rawAcct.padStart(11, '0') : rawAcct;
       const acctRec = mockAccounts[paddedAcct];
@@ -533,6 +529,13 @@ export async function mockRequest<T>(
         throw new ApiClientError(404, 'Account ID NOT found...', 'acctId');
       }
       cardNum = acctRec.cards[0];
+    } else if (req.cardNum?.trim()) {
+      const rawCard = req.cardNum.trim();
+      const paddedCard = /^\d+$/.test(rawCard) ? rawCard.padStart(16, '0') : rawCard;
+      if (!mockCards.some((c) => c.cardNum === paddedCard)) {
+        throw new ApiClientError(404, 'Card Number NOT found...', 'cardNum');
+      }
+      cardNum = paddedCard;
     } else {
       throw new ApiClientError(400, 'Account or Card Number must be entered...', 'acctId');
     }
