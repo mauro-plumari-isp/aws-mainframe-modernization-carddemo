@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       mongo:
-        image: public.ecr.aws/docker/library/mongo:7
+        image: mirror.gcr.io/library/mongo:7
         ports: ["27017:27017"]
     env:
       MONGODB_URI: mongodb://localhost:27017
@@ -72,11 +72,16 @@ jobs:
         run: echo "::warning::rust-app/frontend not present yet; E2E skipped"
       - name: Build and start the stack
         if: steps.present.outputs.frontend == 'true'
+        env:
+          BASE_REGISTRY: mirror.gcr.io/library
+          JWT_SECRET: carddemo-ci-e2e-jwt-secret-key-32b
         run: docker compose up -d --build --wait mongo api batch-worker frontend
       - name: Run Playwright suite
         if: steps.present.outputs.frontend == 'true'
         env:
           CI: "true"
+          BASE_REGISTRY: mirror.gcr.io/library
+          JWT_SECRET: carddemo-ci-e2e-jwt-secret-key-32b
         run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml run --rm e2e
       - name: Stack logs
         if: always() && steps.present.outputs.frontend == 'true'
