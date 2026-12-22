@@ -1,0 +1,70 @@
+# CardDemo on Rust + MongoDB.
+#   docker compose up -d --build      -> http://localhost:3000 (UI), http://localhost:8080/api (API)
+# Images default to the AWS ECR mirror of Docker Hub official images to avoid
+# Docker Hub pull limits; override with BASE_REGISTRY=docker.io/library.
+name: carddemo
+
+x-rust: &rust
+  image: carddemo-rust:local
+  environment:
+    MONGODB_URI: mongodb://mongo:27017
+    MONGODB_DB: carddemo
+    RUST_LOG: ${RUST_LOG:-info}
+    JWT_SECRET: ${JWT_SECRET:-change-me-carddemo-dev-secret}
+
+services:
+  mongo:
+    image: ${BASE_REGISTRY:-public.ecr.aws/docker/library}/mongo:7
+    ports: ["27017:27017"]
+    volumes: [mongo-data:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # One-shot data load (replaces the IDCAMS REPRO jobs). Skips if already seeded.
+  seed:
+    <<: *rust
+    build:
+      context: .
+      args:
+        BASE_REGISTRY: ${BASE_REGISTRY:-public.ecr.aws/docker/library}
+    command: ["carddemo-migrate", "--if-empty", "--data-dir", "/seed/ASCII", "--users-jcl", "/seed/DUSRSECJ.jcl"]
+    volumes:
+      - ../app/data/ASCII:/seed/ASCII:ro
+      - ../app/jcl/DUSRSECJ.jcl:/seed/DUSRSECJ.jcl:ro
+    depends_on:
+      mongo: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    <<: *rust
+    command: ["carddemo-api"]
+    ports: ["8080:8080"]
+    depends_on:
+      seed: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Executes jobs queued in `batch_jobs` (API / UI / cron) — replaces JES + Control-M.
+  batch-worker:
+    <<: *rust
+    command: ["carddemo-batch", "worker"]
+    depends_on:
+      seed: { condition: service_completed_successfully }
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BASE_REGISTRY: ${BASE_REGISTRY:-public.ecr.aws/docker/library}
+    ports: ["3000:80"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  mongo-data:

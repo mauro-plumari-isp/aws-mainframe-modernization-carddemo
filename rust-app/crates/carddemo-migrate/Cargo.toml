@@ -1,0 +1,16 @@
+[package]
+name = "carddemo-migrate"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Loads the CardDemo ASCII sample datasets (app/data/ASCII) into MongoDB"
+
+[dependencies]
+carddemo-core.workspace = true
+anyhow.workspace = true
+tokio.workspace = true
+clap.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+mongodb.workspace = true
+serde.workspace = true
