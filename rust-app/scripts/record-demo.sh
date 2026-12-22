@@ -4,6 +4,9 @@
 # Requirements: docker compose, node 22 (npx), ffmpeg, cargo. Run from anywhere.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Separate Compose project: the recording resets its own volumes, never the regular `carddemo` stack
+# (stop that one first if it is running, the host ports are shared).
+export COMPOSE_PROJECT_NAME=carddemo-demo
 ROOT=$PWD
 LOGS=$ROOT/e2e/demo/logs
 OUT=$ROOT/e2e/demo/out
